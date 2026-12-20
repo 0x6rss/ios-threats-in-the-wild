@@ -1,0 +1,104 @@
+/**
+ * ios26_bigint.js — BigInt 工具（不依赖 BigInt.prototype 可写）
+ * iOS 26 WebKit 上 prototype 扩展会失败；scribble/worker 一律走 bi* 函数。
+ */
+(function () {
+  'use strict';
+
+  var _ab = new ArrayBuffer(8);
+  var _f64 = new Float64Array(_ab);
+  var _u32 = new Uint32Array(_ab);
+  var _u64 = new BigUint64Array(_ab);
+
+  function toBig(v) {
+    return typeof v === 'bigint' ? v : BigInt(v);
+  }
+
+  function fromDouble(v) {
+    _f64[0] = v;
+    return _u64[0];
+  }
+
+  function asDouble(bi) {
+    _u64[0] = bi;
+    return _f64[0];
+  }
+
+  function biAdd(a, b) {
+    return toBig(a) + toBig(b);
+  }
+
+  function biSub(a, b) {
+    return toBig(a) - toBig(b);
+  }
+
+  function noPAC(bi) {
+    return toBig(bi) & 0x7fffffffffn;
+  }
+
+  function hex(bi) {
+    return '0x' + toBig(bi).toString(16);
+  }
+
+  function asInt32s(bi) {
+    _u64[0] = toBig(bi);
+    var lo = _u32[0];
+    var hi = _u32[1];
+    if (hi >= 0x80000000) hi = (hi - 0x100000000) & 0xffffffff;
+    if (lo >= 0x80000000) lo = (lo - 0x100000000) & 0xffffffff;
+    return [lo, hi];
+  }
+
+  function installOptionalPrototype() {
+    try {
+      if (typeof BigInt.fromDouble !== 'function') {
+        BigInt.fromDouble = fromDouble;
+      }
+    } catch (_e) {}
+    var defs = {
+      asDouble: function () { return asDouble(this); },
+      add: function (other) { return biAdd(this, other); },
+      sub: function (other) { return biSub(this, other); },
+      noPAC: function () { return noPAC(this); },
+      hex: function () { return hex(this); },
+      asInt32s: function () { return asInt32s(this); }
+    };
+    for (var name in defs) {
+      if (!Object.prototype.hasOwnProperty.call(defs, name)) continue;
+      try {
+        if (typeof BigInt.prototype[name] !== 'function') {
+          Object.defineProperty(BigInt.prototype, name, {
+            value: defs[name],
+            writable: true,
+            configurable: true,
+            enumerable: false
+          });
+        }
+      } catch (_e2) {}
+    }
+  }
+
+  installOptionalPrototype();
+
+  var API = {
+    fromDouble: fromDouble,
+    asDouble: asDouble,
+    add: biAdd,
+    sub: biSub,
+    noPAC: noPAC,
+    hex: hex,
+    asInt32s: asInt32s,
+    toBig: toBig
+  };
+
+  if (typeof globalThis !== 'undefined') {
+    globalThis.IOS26_BI = API;
+    globalThis.biFromDouble = fromDouble;
+    globalThis.biAsDouble = asDouble;
+    globalThis.biAdd = biAdd;
+    globalThis.biSub = biSub;
+    globalThis.biNoPAC = noPAC;
+    globalThis.biHex = hex;
+    globalThis.biAsInt32s = asInt32s;
+  }
+})();

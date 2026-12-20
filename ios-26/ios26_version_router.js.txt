@@ -1,0 +1,268 @@
+/**
+ * iOS 26 版本路由 — 对齐 iOS26_WebKit_Safari逃逸漏洞整理.md 时间线
+ * 供 loader / orchestrator 共用
+ */
+(function () {
+  'use strict';
+
+  var MATRIX = {
+    '26.0': {
+      label: '26.0 — UAF43529 + dyld20700 + ANGLE14174',
+      coruna: true,
+      uafFirst: true,
+      rce: ['CVE-2025-43529-UAF', 'coruna', 'overlap'],
+      sbx: ['CVE-2026-20700-26', 'CVE-2025-14174', 'sbx0_main_26', 'sbx1_main_26', 'kernel_priv_26'],
+      legacySbx: ['angle_webgl_CVE-2025-14174.js', 'sbx0_main_26.js', 'sbx1_main_26.js', 'kernel_priv_26.js'],
+      sop: [],
+      modernSbx: [],
+      patched: []
+    },
+    '26.1': {
+      label: '26.1 — UAF43529 + ANGLE14174 + dyld20700 (kernel43510/43520 patched)',
+      coruna: true,
+      uafFirst: true,
+      rce: ['CVE-2025-43529-UAF', 'coruna', 'overlap'],
+      sbx: ['CVE-2026-20700-26', 'CVE-2025-14174', 'sbx0_main_26', 'sbx1_main_26', 'kernel_priv_26'],
+      legacySbx: ['angle_webgl_CVE-2025-14174.js', 'sbx0_main_26.js', 'sbx1_main_26.js', 'kernel_priv_26.js'],
+      sop: [],
+      modernSbx: [],
+      patched: ['CVE-2025-43510', 'CVE-2025-43520']
+    },
+    '26.2': {
+      label: '26.2 — Coruna RCE + dyld20700 (43529/14174 patched)',
+      coruna: true,
+      uafFirst: false,
+      rce: ['coruna', 'overlap', 'rce_module_26'],
+      sbx: ['CVE-2026-20700-26', 'sbx0_main_26', 'sbx1_main_26', 'kernel_priv_26'],
+      legacySbx: ['sbx0_main_26.js', 'sbx1_main_26.js', 'kernel_priv_26.js'],
+      sop: [],
+      modernSbx: [],
+      patched: ['CVE-2025-43529', 'CVE-2025-14174']
+    },
+    '26.3': {
+      label: '26.3 — Coruna RCE + sbx0 legacy (dyld20700 patched)',
+      coruna: true,
+      uafFirst: false,
+      rce: ['coruna', 'overlap', 'rce_module_26'],
+      sbx: ['sbx0_main_26', 'sbx1_main_26', 'kernel_priv_26'],
+      legacySbx: ['sbx0_main_26.js', 'sbx1_main_26.js', 'kernel_priv_26.js'],
+      sop: [],
+      modernSbx: [],
+      patched: ['CVE-2025-43529', 'CVE-2025-14174', 'CVE-2026-20700']
+    },
+    '26.3.1': {
+      label: '26.3.1 BSI Navigation API SOP',
+      coruna: true,
+      uafFirst: false,
+      rce: ['coruna', 'overlap', 'rce_module_26'],
+      sbx: ['sbx0_main_26', 'sbx1_main_26', 'kernel_priv_26'],
+      legacySbx: ['sbx0_main_26.js', 'sbx1_main_26.js', 'kernel_priv_26.js'],
+      sop: ['CVE-2026-20643'],
+      modernSbx: [],
+      patched: ['CVE-2025-43529', 'CVE-2025-14174', 'CVE-2026-20700', 'CVE-2026-20643']
+    },
+    '26.4': {
+      label: '26.4 sandbox escape A',
+      coruna: false,
+      uafFirst: false,
+      rce: ['overlap', 'rce_module_26'],
+      sbx: ['CVE-2026-28859', 'sbx0_main_26'],
+      legacySbx: [],
+      sop: ['CVE-2026-20643', 'CVE-2026-20664', 'CVE-2026-28861'],
+      modernSbx: ['webkit_sbx_CVE-2026-28859.js'],
+      patched: ['CVE-2025-43529', 'CVE-2025-14174', 'CVE-2026-20700', 'CVE-2026-20643', 'CVE-2026-20664', 'CVE-2026-28861', 'CVE-2026-28859']
+    },
+    '26.5': {
+      label: '26.5 WebKit hardening',
+      coruna: false,
+      uafFirst: false,
+      rce: ['overlap', 'rce_module_26'],
+      sbx: ['CVE-2026-43725', 'CVE-2026-43701', 'sbx0_main_26'],
+      legacySbx: [],
+      sop: ['CVE-2026-20643'],
+      modernSbx: ['webkit_sbx_CVE-2026-43725.js', 'webkit_sbx_CVE-2026-43701.js'],
+      patched: ['CVE-2026-28859']
+    },
+    '26.5.1': {
+      label: '26.5.1',
+      coruna: false,
+      uafFirst: false,
+      rce: ['overlap', 'rce_module_26'],
+      sbx: ['CVE-2026-43725', 'CVE-2026-43701'],
+      legacySbx: [],
+      sop: ['CVE-2026-20643'],
+      modernSbx: ['webkit_sbx_CVE-2026-43725.js', 'webkit_sbx_CVE-2026-43701.js'],
+      patched: []
+    },
+    '26.5.2': {
+      label: '26.5.2 dual sandbox escape',
+      coruna: false,
+      uafFirst: false,
+      rce: ['rce_module_26'],
+      sbx: ['CVE-2026-43725', 'CVE-2026-43701'],
+      legacySbx: [],
+      sop: ['CVE-2026-20643'],
+      modernSbx: ['webkit_sbx_CVE-2026-43725.js', 'webkit_sbx_CVE-2026-43701.js'],
+      patched: ['CVE-2026-43725', 'CVE-2026-43701', 'CVE-2026-43708', 'CVE-2026-43735', 'CVE-2026-43721']
+    },
+    '26.6': {
+      label: '26.6 iframe + file read',
+      coruna: false,
+      uafFirst: false,
+      rce: ['rce_module_26'],
+      sbx: ['CVE-2026-64728', 'CVE-2026-43821', 'sbx0_main_26'],
+      legacySbx: [],
+      sop: [],
+      modernSbx: ['webkit_sbx_CVE-2026-64728.js', 'webkit_sbx_CVE-2026-43821.js'],
+      patched: ['CVE-2026-64728', 'CVE-2026-43821']
+    },
+    '26.6.1': {
+      label: '26.6.1 history leak',
+      coruna: false,
+      uafFirst: false,
+      rce: ['rce_module_26'],
+      sbx: ['CVE-2026-64728', 'CVE-2026-43821', 'CVE-2026-64778'],
+      legacySbx: [],
+      sop: [],
+      modernSbx: ['webkit_sbx_CVE-2026-64728.js', 'webkit_sbx_CVE-2026-43821.js', 'webkit_sbx_CVE-2026-64778.js'],
+      patched: ['CVE-2026-64778']
+    }
+  };
+
+  var SOP_FILE_MAP = {
+    'CVE-2026-20643': 'webkit_sop_CVE-2026-20643.js',
+    'CVE-2026-20664': 'webkit_sop_CVE-2026-20664.js',
+    'CVE-2026-28861': 'webkit_sop_CVE-2026-28861.js'
+  };
+
+  var MODERN_SBX_FILE_MAP = {
+    'CVE-2026-28859': 'webkit_sbx_CVE-2026-28859.js',
+    'CVE-2026-43725': 'webkit_sbx_CVE-2026-43725.js',
+    'CVE-2026-43701': 'webkit_sbx_CVE-2026-43701.js',
+    'CVE-2026-43708': 'webkit_sbx_CVE-2026-43708.js',
+    'CVE-2026-43721': 'webkit_sbx_CVE-2026-43721.js',
+    'CVE-2026-64728': 'webkit_sbx_CVE-2026-64728.js',
+    'CVE-2026-43821': 'webkit_sbx_CVE-2026-43821.js',
+    'CVE-2026-64778': 'webkit_sbx_CVE-2026-64778.js'
+  };
+
+  var LEGACY_SBX_FILE_MAP = {
+    'CVE-2026-20700-26': 'sbx0_main_26.js',
+    'CVE-2025-14174': 'angle_webgl_CVE-2025-14174.js',
+    'ANGLE-IOSurface-Combo': 'angle_webgl_CVE-2025-14174.js',
+    'sbx0_main_26': 'sbx0_main_26.js',
+    'sbx1_main_26': 'sbx1_main_26.js',
+    'kernel_priv_26': 'kernel_priv_26.js'
+  };
+
+  function versionKey(major, minor, patch) {
+    var maj = parseInt(major, 10);
+    var min = parseInt(minor, 10);
+    var pat = patch != null ? parseInt(patch, 10) : 0;
+    if (!isFinite(maj) || maj !== 26) return null;
+    if (!isFinite(min) || min < 0) min = 0;
+    if (!isFinite(pat) || pat < 0) pat = 0;
+    if (min === 3 && pat >= 1) return '26.3.1';
+    if (min === 5 && pat === 1) return '26.5.1';
+    if (min === 5 && pat >= 2) return '26.5.2';
+    if (min === 6 && pat >= 1) return '26.6.1';
+    return maj + '.' + min;
+  }
+
+  function lookupPlan(major, minor, patch) {
+    var key = versionKey(major, minor, patch);
+    if (!key) return null;
+    if (MATRIX[key]) return Object.assign({ key: key }, MATRIX[key]);
+    var dotted = parseInt(major, 10) + '.' + parseInt(minor, 10);
+    var best = null;
+    var bestNum = -1;
+    for (var i in MATRIX) {
+      if (!Object.prototype.hasOwnProperty.call(MATRIX, i)) continue;
+      var n = parseFloat(i);
+      if (n <= parseFloat(dotted) && n >= bestNum) {
+        bestNum = n;
+        best = i;
+      }
+    }
+    if (best) return Object.assign({ key: best, _fallbackFrom: key }, MATRIX[best]);
+    return Object.assign({ key: '26.0' }, MATRIX['26.0']);
+  }
+
+  function shouldSkipCoruna(major, minor, patch) {
+    var plan = lookupPlan(major, minor, patch);
+    return plan ? plan.coruna === false : (parseInt(minor, 10) >= 4);
+  }
+
+  function uafFirst(major, minor, patch) {
+    var plan = lookupPlan(major, minor, patch);
+    return !!(plan && plan.uafFirst);
+  }
+
+  function isCvePatched(major, minor, patch, cveId) {
+    var plan = lookupPlan(major, minor, patch);
+    if (!plan || !plan.patched) return false;
+    return plan.patched.indexOf(cveId) >= 0;
+  }
+
+  function legacySbxModules(major, minor, patch) {
+    var plan = lookupPlan(major, minor, patch);
+    if (!plan || !plan.legacySbx || !plan.legacySbx.length) return [];
+    return plan.legacySbx.slice();
+  }
+
+  function modernSbxModules(major, minor, patch) {
+    var plan = lookupPlan(major, minor, patch);
+    if (!plan || !plan.modernSbx || !plan.modernSbx.length) return [];
+    return plan.modernSbx.slice();
+  }
+
+  function sopModules(major, minor, patch) {
+    var plan = lookupPlan(major, minor, patch);
+    if (!plan || !plan.sop || !plan.sop.length) return [];
+    var out = [];
+    for (var i = 0; i < plan.sop.length; i++) {
+      var file = SOP_FILE_MAP[plan.sop[i]];
+      if (file && out.indexOf(file) < 0) out.push(file);
+    }
+    return out;
+  }
+
+  function sbxModules(major, minor, patch) {
+    var plan = lookupPlan(major, minor, patch);
+    if (!plan) return [];
+    if (plan.modernSbx && plan.modernSbx.length) return plan.modernSbx.slice();
+    var out = [];
+    if (plan.sbx) {
+      for (var j = 0; j < plan.sbx.length; j++) {
+        var id = plan.sbx[j];
+        var file = MODERN_SBX_FILE_MAP[id] || LEGACY_SBX_FILE_MAP[id];
+        if (file && out.indexOf(file) < 0) out.push(file);
+      }
+    }
+    return out;
+  }
+
+  function parseFromUA(ua) {
+    ua = ua || '';
+    if (typeof globalThis.parseIOSVersionFromUA === 'function') {
+      var t = globalThis.parseIOSVersionFromUA(ua);
+      if (t) return { major: t[0], minor: t[1], patch: t[2] || 0 };
+    }
+    var m = ua.match(/(?:iPhone|iPad|iPod).*?OS (\d+)[._](\d+)(?:[._](\d+))?/i) ||
+      ua.match(/CPU OS (\d+)[._](\d+)(?:[._](\d+))?/i);
+    if (!m) return null;
+    return { major: parseInt(m[1], 10), minor: parseInt(m[2], 10), patch: m[3] ? parseInt(m[3], 10) : 0 };
+  }
+
+  globalThis.IOS26_VERSION_MATRIX = MATRIX;
+  globalThis.IOS26_LEGACY_SBX_MAP = LEGACY_SBX_FILE_MAP;
+  globalThis.ios26LookupPlan = lookupPlan;
+  globalThis.ios26ShouldSkipCoruna = shouldSkipCoruna;
+  globalThis.ios26UafFirst = uafFirst;
+  globalThis.ios26IsCvePatched = isCvePatched;
+  globalThis.ios26LegacySbxModules = legacySbxModules;
+  globalThis.ios26ModernSbxModules = modernSbxModules;
+  globalThis.ios26SopModules = sopModules;
+  globalThis.ios26SbxModules = sbxModules;
+  globalThis.ios26ParseFromUA = parseFromUA;
+})();

