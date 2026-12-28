@@ -1,0 +1,1 @@
+﻿function a(r){if(!r)return"";let n=String(r).replace(" ","T");/[zZ]|[+-]\d\d:?\d\d$/.test(n)||(n+="Z");const e=new Date(n);if(isNaN(e.getTime()))return String(r).replace("T"," ").slice(0,19);const t=i=>String(i).padStart(2,"0");return`${e.getFullYear()}-${t(e.getMonth()+1)}-${t(e.getDate())} ${t(e.getHours())}:${t(e.getMinutes())}:${t(e.getSeconds())}`}export{a as f};

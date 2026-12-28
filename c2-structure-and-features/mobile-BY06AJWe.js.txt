@@ -1,0 +1,1 @@
+﻿import{r as o}from"./index-CklLIGTR.js";const t=o(!1);function i(){t.value=window.innerWidth<=768}typeof window<"u"&&(i(),window.addEventListener("resize",i),window.addEventListener("orientationchange",()=>setTimeout(i,150)));function a(e,n="94%"){return t.value?n:`${e}px`}function d(e,n="92%"){return t.value?n:`${e}px`}export{d as a,a as d,t as i};
