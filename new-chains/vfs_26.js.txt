@@ -1,0 +1,209 @@
+/* vfs_26.js — lara vfs.m / vnode.m / apfs.m 的 JS 移植（26.x）
+ * 依赖：window.kernel_read / window.kernel_write（或 kernelRead64 / kernelWrite64）
+ * 作用：vnode/namecache 遍历、vnode v_data 重定向、APFS fsnode uid/gid/mode 改写。
+ * 暴露：window.DS_VFS_26
+ */
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : ((typeof window !== 'undefined') ? window : self);
+  function KR(addr) {
+    if (typeof g.kernel_read === 'function') return BigInt(g.kernel_read(addr));
+    if (typeof window !== 'undefined' && typeof window.kernel_read === 'function') return BigInt(window.kernel_read(addr));
+    if (typeof g.kernelRead64 === 'function') return BigInt(g.kernelRead64(addr));
+    throw new Error('DS_VFS_26: kernel_read unavailable');
+  }
+  function KW(addr, val) {
+    if (typeof g.kernel_write === 'function') return g.kernel_write(addr, BigInt(val));
+    if (typeof window !== 'undefined' && typeof window.kernel_write === 'function') return window.kernel_write(addr, BigInt(val));
+    if (typeof g.kernelWrite64 === 'function') return g.kernelWrite64(addr, BigInt(val));
+    throw new Error('DS_VFS_26: kernel_write unavailable');
+  }
+  function KR32(addr) { return KR(addr) & 0xFFFFFFFFn; }
+  function KR16(addr) { return KR(addr) & 0xFFFFn; }
+  function KW32(addr, v) { var c = KR(addr); KW(addr, (c & 0xFFFFFFFF00000000n) | (BigInt(v) & 0xFFFFFFFFn)); }
+  function KW16(addr, v) { var c = KR(addr); KW(addr, (c & 0xFFFFFFFFFFFF0000n) | (BigInt(v) & 0xFFFFn)); }
+  function pacstrip(p) {
+    try {
+      if (typeof g.__DS_PAC_MASK__ === 'bigint' && g.__DS_PAC_MASK__ !== 0n) {
+        return ((BigInt(p) & (1n << 55n)) !== 0n) ? (BigInt(p) | g.__DS_PAC_MASK__) : (BigInt(p) & ~g.__DS_PAC_MASK__);
+      }
+      if (typeof p.noPAC === 'function') return BigInt(p.noPAC());
+    } catch (e) {}
+    return BigInt(p);
+  }
+  var O = {
+    proc_p_ro: 0x18, proc_p_fd: 0xd0, fd_ofiles: 0x28, fd_cdir: 0x48,
+    fileproc_fp_glob: 0x10, fileglob_fg_data: 0x38,
+    v_ncchildren: 0x30, v_type: 0x71, v_ubcinfo: 0x78, v_name: 0xb8,
+    v_parent: 0xc0, v_mount: 0xd8, v_data: 0xe0,
+    nc_next: 0x10, nc_vp: 0x50, nc_name: 0x58,
+    fsnode_uid: 0x80, fsnode_gid: 0x84, fsnode_mode: 0x88
+  };
+  try { if (g.__DS_VFS_OFFS__) Object.assign(O, g.__DS_VFS_OFFS__); } catch (e) {}
+
+  function isHeap(p) {
+    p = BigInt(p);
+    return (p >= 0xfffffe0000000000n && p <= 0xfffffeFFFFFFFFFFn) ||
+           (p >= 0xffffff8000000000n && p <= 0xffffffeFFFFFFFFFn);
+  }
+  function isKPtr(p) { p = BigInt(p); return p !== 0n && ((p >> 40n) & 0xFFn) === 0xFEn; }
+  function getOurProc() {
+    try {
+      var p = g.pe_proc || g.__procAddr || (typeof window !== 'undefined' ? window.__procAddr : 0n);
+      if (p && BigInt(p) !== 0n) return BigInt(p);
+      if (typeof g.currentProcAddr === 'function') return BigInt(g.currentProcAddr());
+    } catch (e) {}
+    return 0n;
+  }
+  function kstr(addr, maxlen) {
+    addr = pacstrip(addr); maxlen = maxlen || 256;
+    if (!isKPtr(addr)) return '';
+    var out = '';
+    for (var i = 0; i < maxlen; i += 8) {
+      var v = KR(addr + BigInt(i));
+      for (var j = 0; j < 8 && out.length < maxlen; j++) {
+        var b = Number((v >> BigInt(j * 8)) & 0xFFn);
+        if (b === 0) return out;
+        out += String.fromCharCode(b);
+      }
+    }
+    return out;
+  }
+  function vnodeType(vn) {
+    vn = BigInt(vn);
+    if (!isHeap(vn)) return 0;
+    var t = Number(KR32(vn + BigInt(O.v_type)) & 0xFFn);
+    if (!t) t = Number(KR32(vn + 0x70n) & 0xFFn);
+    if (!t) t = Number(KR32(vn + 0x6Fn) & 0xFFn);
+    return t;
+  }
+  function vnodeName(vn) { return kstr(pacstrip(KR(BigInt(vn) + BigInt(O.v_name))), 256); }
+  function vnodeByFd(fd) {
+    try {
+      var proc = getOurProc(); if (!proc) return 0n;
+      var fdp = pacstrip(KR(proc + BigInt(O.proc_p_fd)));
+      if (!isHeap(fdp)) return 0n;
+      var ofiles = pacstrip(KR(fdp + BigInt(O.fd_ofiles)));
+      if (!isHeap(ofiles)) return 0n;
+      var fp = pacstrip(KR(ofiles + BigInt(8 * fd)));
+      if (!isHeap(fp)) return 0n;
+      var fpglob = pacstrip(KR(fp + BigInt(O.fileproc_fp_glob)));
+      if (!isHeap(fpglob)) return 0n;
+      var vn = pacstrip(KR(fpglob + BigInt(O.fileglob_fg_data)));
+      return isHeap(vn) ? vn : 0n;
+    } catch (e) { return 0n; }
+  }
+  function vnodeByPathViaCache(rootVnode, path) {
+    if (!rootVnode || !path || path.charAt(0) !== '/') return 0n;
+    var parts = String(path).split('/').filter(function (x) { return x.length > 0; });
+    var cur = BigInt(rootVnode);
+    for (var i = 0; i < parts.length; i++) {
+      var child = findChild(cur, parts[i]);
+      if (!child) return 0n;
+      if (vnodeType(child) === 5) {
+        var link = kstr(pacstrip(KR(child + BigInt(O.v_data))), 256);
+        if (link.charAt(0) === '/') {
+          var resolved = vnodeByPathViaCache(rootVnode, link);
+          if (resolved) child = resolved;
+        }
+      }
+      cur = child;
+    }
+    return cur;
+  }
+  function findChild(dirVnode, name) {
+    try {
+      var nc = pacstrip(KR(BigInt(dirVnode) + BigInt(O.v_ncchildren)));
+      for (var i = 0; i < 10000 && isHeap(nc); i++) {
+        var nm = kstr(pacstrip(KR(nc + BigInt(O.nc_name))), 128);
+        if (nm === name) {
+          var vp = pacstrip(KR(nc + BigInt(O.nc_vp)));
+          return isHeap(vp) ? vp : 0n;
+        }
+        nc = pacstrip(KR(nc + BigInt(O.nc_next)));
+      }
+    } catch (e) {}
+    return 0n;
+  }
+  function vnodeRedirect(toVnode, fromVnode) {
+    var orig = KR(BigInt(toVnode) + BigInt(O.v_data));
+    var src = KR(BigInt(fromVnode) + BigInt(O.v_data));
+    KW(BigInt(toVnode) + BigInt(O.v_data), src);
+    return orig;
+  }
+  function vnodeUnredirect(toVnode, origData) { KW(BigInt(toVnode) + BigInt(O.v_data), origData); return true; }
+  function apfsFsnode(vnode) { return pacstrip(KR(BigInt(vnode) + BigInt(O.v_data))); }
+  function apfsGetUid(vnode) { return KR32(apfsFsnode(vnode) + BigInt(O.fsnode_uid)); }
+  function apfsGetGid(vnode) { return KR32(apfsFsnode(vnode) + BigInt(O.fsnode_gid)); }
+  function apfsGetMode(vnode) { return KR16(apfsFsnode(vnode) + BigInt(O.fsnode_mode)); }
+  function apfsSetUid(vnode, uid) { KW32(apfsFsnode(vnode) + BigInt(O.fsnode_uid), uid); return true; }
+  function apfsSetGid(vnode, gid) { KW32(apfsFsnode(vnode) + BigInt(O.fsnode_gid), gid); return true; }
+  function apfsSetMode(vnode, mode) { KW16(apfsFsnode(vnode) + BigInt(O.fsnode_mode), mode); return true; }
+  function listdir(path, rootVnode) {
+    try {
+      var root = BigInt(rootVnode || getRootVNode() || 0n);
+      var dvn = (path === '/' || !path) ? root : vnodeByPathViaCache(root, path);
+      if (!dvn) return [];
+      var out = [];
+      var nc = pacstrip(KR(dvn + BigInt(O.v_ncchildren)));
+      for (var i = 0; i < 10000 && isHeap(nc); i++) {
+        var nm = kstr(pacstrip(KR(nc + BigInt(O.nc_name))), 128);
+        var vp = pacstrip(KR(nc + BigInt(O.nc_vp)));
+        if (nm && isHeap(vp)) {
+          var vt = vnodeType(vp);
+          out.push({ name: nm, type: vt === 2 ? 'dir' : (vt === 1 ? 'file' : 'other'), vnode: vp.toString(16) });
+        }
+        nc = pacstrip(KR(nc + BigInt(O.nc_next)));
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  function getRootVNode() {
+    try {
+      var rv = BigInt(g.__DS_ROOTVNODE__ || 0n);
+      if (isHeap(rv)) return rv;
+      var proc = getOurProc();
+      if (proc) {
+        var fdp = pacstrip(KR(proc + BigInt(O.proc_p_fd)));
+        if (isHeap(fdp)) {
+          var cur = pacstrip(KR(fdp + BigInt(O.fd_cdir)));
+          if (isHeap(cur)) {
+            var last = cur;
+            for (var i = 0; i < 64; i++) {
+              var par = pacstrip(KR(cur + BigInt(O.v_parent)));
+              if (!isHeap(par) || par === cur) break;
+              last = cur; cur = par;
+            }
+            return cur || last;
+          }
+        }
+      }
+    } catch (e) {}
+    return 0n;
+  }
+  function isReady() {
+    try {
+      if (typeof g.kernel_read !== 'function' && !(typeof window !== 'undefined' && typeof window.kernel_read === 'function') && typeof g.kernelRead64 !== 'function') return false;
+      return isHeap(getRootVNode());
+    } catch (e) { return false; }
+  }
+  var api = {
+    offsets: O,
+    isReady: isReady,
+    getRootVNode: getRootVNode,
+    getOurProc: getOurProc,
+    kreadString: kstr,
+    vnodeType: vnodeType,
+    vnodeName: vnodeName,
+    vnodeByFd: vnodeByFd,
+    vnodeByPath: vnodeByPathViaCache,
+    findChild: findChild,
+    vnodeRedirect: vnodeRedirect,
+    vnodeUnredirect: vnodeUnredirect,
+    apfsGetUid: apfsGetUid, apfsGetGid: apfsGetGid, apfsGetMode: apfsGetMode,
+    apfsSetUid: apfsSetUid, apfsSetGid: apfsSetGid, apfsSetMode: apfsSetMode,
+    listdir: listdir
+  };
+  try { g.DS_VFS_26 = api; } catch (e) {}
+  try { if (typeof window !== 'undefined') window.DS_VFS_26 = api; } catch (e) {}
+})();

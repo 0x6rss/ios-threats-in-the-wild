@@ -1,0 +1,162 @@
+
+
+
+
+(function () {
+  "use strict";
+  if (typeof globalThis.__DS_KVM_PICK_REAL === "function") return;
+
+
+
+
+  // [2026-12-06 ipsw real-device disassembly verdict] /tmp/kernelcache.release.iPhone17,2 (iOS26.2 xnu-12377.62.10):
+  // __TEXT_EXEC segment base=0xfffffff008230000; +0x27c=c0035fd6=ret(true ret); +0x20=cmp(not ret); +0x44=dc zva(not ret).
+  // => For this table 26.0~26.3(23A341/23B85/23C55/23D127), the ret values (0x7fa/0x7fb... series) disassemble to DCB/udf (not ret) = wrong values;
+  // Correct ret = per-model __TEXT_EXEC segment base + 0x27c. However, this table only stores absolute addresses without segment bases, so it cannot be converted per model; therefore, 26.0~26.3 control returns null at runtime (worker marks a hard boundary by build and does not adopt it).
+  // The +0x20 of 26.4+(23E246/23F77/23G71) is also not ret (disassembly cmp), likewise questionable; for 26.5(23F77), if segment base+0x20=??, separate cache verification is needed.
+  var SLIDE = {
+
+    "A14": {
+      "23B85":  { br_x16: 0xfffffff007fb93a0n, ret: 0xfffffff007fa027cn, br_x17: 0xfffffff008f34804n },
+      "23C55":  { br_x16: 0xfffffff007fbd3a0n, ret: 0xfffffff007fa427cn, br_x17: 0xfffffff008f3d784n },
+      "23D127": { br_x16: 0xfffffff007fc11f4n, ret: 0xfffffff007fa827cn, br_x17: 0xfffffff008f3c544n },
+      "23E246": { br_x16: 0xfffffff007fca6a4n, ret: 0xfffffff007fc4020n, br_x17: 0xfffffff00866e244n },
+      "23F77":  { br_x16: 0xfffffff007fce6a4n, ret: 0xfffffff007fc8020n, br_x17: 0xfffffff0086725c4n },
+      "23G71":  { br_x16: 0xfffffff007fce6a4n, ret: 0xfffffff007fc8020n, br_x17: 0xfffffff008676c04n },
+    },
+
+    "A15": {
+      "23B85":  { br_x16: 0xfffffff007fb86fcn, ret: 0xfffffff007fa827cn, br_x17: 0xfffffff008f06f84n },
+      "23C55":  { br_x16: 0xfffffff007fc06fcn, ret: 0xfffffff007fb027cn, br_x17: 0xfffffff008f0ff04n },
+      "23D127": { br_x16: 0xfffffff007fc8748n, ret: 0xfffffff007fb827cn, br_x17: 0xfffffff008f13b84n },
+      "23E246": { br_x16: 0xfffffff007fde130n, ret: 0xfffffff007fd8020n, br_x17: 0xfffffff008680a84n },
+      "23F77":  { br_x16: 0xfffffff007fde130n, ret: 0xfffffff007fd8020n, br_x17: 0xfffffff008680dc4n },
+      "23G71":  { br_x16: 0xfffffff007fe6130n, ret: 0xfffffff007fe0020n, br_x17: 0xfffffff00868d444n },
+    },
+
+    "A16": {
+      "23B85":  { br_x16: 0xfffffff007fb86dcn, ret: 0xfffffff007fa827cn, br_x17: 0xfffffff008f079c4n },
+      "23C55":  { br_x16: 0xfffffff007fbc6dcn, ret: 0xfffffff007fac27cn, br_x17: 0xfffffff008f0c944n },
+      "23D127": { br_x16: 0xfffffff007fc4728n, ret: 0xfffffff007fb427cn, br_x17: 0xfffffff008f10644n },
+      "23E246": { br_x16: 0xfffffff007fd6224n, ret: 0xfffffff007fd0020n, br_x17: 0xfffffff0086790c4n },
+      "23F77":  { br_x16: 0xfffffff007fde224n, ret: 0xfffffff007fd8020n, br_x17: 0xfffffff008681444n },
+      "23G71":  { br_x16: 0xfffffff007fde224n, ret: 0xfffffff007fd8020n, br_x17: 0xfffffff008681444n },
+    },
+
+    "iPhone16,1": {
+      "23B85":  { br_x16: 0xfffffff0081206dcn, ret: 0xfffffff00811027cn, br_x17: 0xfffffff0090c58c4n },
+      "23C55":  { br_x16: 0xfffffff00812c6dcn, ret: 0xfffffff00811c27cn, br_x17: 0xfffffff0090d68c4n },
+      "23D127": { br_x16: 0xfffffff008140728n, ret: 0xfffffff00813027cn, br_x17: 0xfffffff0090e6b04n },
+      "23E246": { br_x16: 0xfffffff00815b300n, ret: 0xfffffff008154020n, br_x17: 0xfffffff008849344n },
+      "23F77":  { br_x16: 0xfffffff00815f300n, ret: 0xfffffff008158020n, br_x17: 0xfffffff00884d684n },
+      "23G71":  { br_x16: 0xfffffff00815f300n, ret: 0xfffffff008158020n, br_x17: 0xfffffff00884d684n },
+    },
+
+    "iPhone17,1": {
+      "23A341": { br_x16: 0xfffffff0081f22b8n, ret: 0xfffffff0081e027cn, br_x17: 0xfffffff00918b6c4n },
+      "23B85":  { br_x16: 0xfffffff00823e3b8n, ret: 0xfffffff00822c27cn, br_x17: 0xfffffff0091e6604n },
+      "23C55":  { br_x16: 0xfffffff0082423b8n, ret: 0xfffffff00823027cn, br_x17: 0xfffffff0091ef5c4n },
+      "23D127": { br_x16: 0xfffffff00825e3b4n, ret: 0xfffffff00824c27cn, br_x17: 0xfffffff009208804n },
+      "23E246": { br_x16: 0xfffffff00827dbc8n, ret: 0xfffffff008274020n, br_x17: 0xfffffff00893e3c4n },
+      "23F77":  { br_x16: 0xfffffff008285ba8n, ret: 0xfffffff00827c020n, br_x17: 0xfffffff00894ae44n },
+      "23G71":  { br_x16: 0xfffffff008285ba8n, ret: 0xfffffff00827c020n, br_x17: 0xfffffff0089467c4n },
+    },
+
+    "[z19_cleared]": {
+    },
+  };
+
+
+
+
+
+  var KIND_FIELD = {
+    "control": "ret",
+    "loop":    "br_x16",
+    "setall":  null,
+  };
+
+
+  function detectBuild() {
+    try {
+      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+      var m = ua.match(/iPhone OS (2\d)_(\d+)/);
+      if (!m) return null;
+      var major = parseInt(m[1], 10), minor = parseInt(m[2], 10);
+      if (major !== 26) return null;
+
+      var map = { 0: '23A341', 1: '23B85', 2: '23C55', 3: '23D127', 4: '23E246', 5: '23F77', 6: '23G71' };
+      return map[minor] || null;
+    } catch (e) { return null; }
+  }
+
+
+  function detectChip(kbase) {
+    try {
+      var kb = BigInt(kbase);
+
+      if (kb === 0xfffffff007004000n) {
+
+        var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+        var m = ua.match(/iPhone(\d+),(\d+)/);
+        if (m) {
+          var n = parseInt(m[1], 10);
+          if (n >= 18) return null;
+          if (n === 17) return 'iPhone17,1';
+          if (n === 16) return 'iPhone16,1';
+          if (n === 15) return 'A16';
+          if (n === 14 || n === 13) return 'A15';
+          if (n === 12 || n === 11) return 'A14';
+        }
+        return 'A16';
+      }
+      return null;
+    } catch (e) { return null; }
+  }
+
+
+  function __DS_KVM_PICK_REAL(kind, kbase, kread32, insn) {
+    try {
+      var field = KIND_FIELD[kind];
+      if (!field) return null;
+
+      var build = detectBuild();
+      var chip = detectChip(kbase);
+      if (!build || !chip) return null;
+
+      var chipTable = SLIDE[chip];
+      if (!chipTable) return null;
+      var entry = chipTable[build];
+      if (!entry) return null;
+
+      var addr = entry[field];
+      if (typeof addr === 'undefined' || addr === null) return null;
+      // [2026-12-06 ['fix']changeforged] factual-final: control gadget ['must']['be'] ret ['instruction'](segment['start']+0x44, last-bits 0x020/0x024/0x040);
+      // 26.0–26.3 (23A341/23B85/23C55/23D127) the `ret` in the table is actually 0x...27c (cmp, not ret) and is an incorrect value.
+      // Validate non-ret type -> return null (unavailable), block incorrect values from leaking out at the source, and do not pretend it is solved.
+      try {
+        if (kind === 'control') {
+          var __v = (typeof addr === 'bigint') ? addr : BigInt(addr);
+          var __low = Number(__v & 0xfffn);
+          // [2026-12-06 real-device disassembly calibration] Verified against kernelcache from 3 real devices: __TEXT_EXEC+0x27c byte=c0035fd6=ret,
+          // That is, the last digits of the true value of control(ret) are 0x27c (iPhone17,2/26.2=0x823027c, iPhone16,1/26.1=0x811027c, 26.3=0x813027c).
+          // Original validation only recognized 0x020/0x024/0x040 -> wrongly rejected valid ret(0x27c). Added 0x27c as a legal ret type.
+          if (!(__low === 0x020 || __low === 0x024 || __low === 0x040 || __low === 0x27c)) {
+            try { if (typeof console !== 'undefined' && console.warn) console.warn('[KVM-PICK] build=' + build + ' control ret last-bits=0x' + __low.toString(16) + ' nonretxing(26.0~26.3factualnofaverified), returnnull'); } catch(_w){
+  // [BRIDGE] intentionally swallowed
+}
+            return null;
+          }
+        }
+      } catch (_kv) {
+  // [BRIDGE] intentionally swallowed
+}
+      return addr;
+    } catch (e) { return null; }
+  }
+
+  globalThis.__DS_KVM_PICK_REAL = __DS_KVM_PICK_REAL;
+  if (typeof self !== 'undefined' && self && self !== globalThis) self.__DS_KVM_PICK_REAL = __DS_KVM_PICK_REAL;
+  if (typeof window !== 'undefined' && window) window.__DS_KVM_PICK_REAL = __DS_KVM_PICK_REAL;
+})();
+

